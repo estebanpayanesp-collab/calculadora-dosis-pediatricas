@@ -51,7 +51,7 @@
     margin-bottom: 14px;
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 12px;
     align-items: center;
   }
   .control-group {
@@ -59,15 +59,17 @@
     align-items: center;
     gap: 8px;
   }
-  label { font-weight: 600; color: var(--navy); font-size: 0.9rem; }
-  input[type="number"], input[type="text"] {
-    padding: 8px 12px;
+  label { font-weight: 600; color: var(--navy); font-size: 0.86rem; white-space: nowrap; }
+  input[type="number"], input[type="text"], select {
+    padding: 8px 10px;
     border: 1px solid var(--border);
     border-radius: 7px;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    background: #fff;
   }
-  input[type="number"] { width: 110px; font-size: 1.05rem; font-weight: 700; }
-  input[type="text"] { width: 260px; }
+  input[type="number"] { width: 105px; font-size: 1.05rem; font-weight: 700; }
+  input[type="text"] { width: 240px; }
+  select { max-width: 230px; }
   button {
     cursor: pointer;
     border: 1px solid var(--navy);
@@ -84,7 +86,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: auto;
-    max-height: calc(100vh - 170px);
+    max-height: calc(100vh - 190px);
   }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td {
@@ -113,6 +115,7 @@
     cursor: pointer;
     display: block;
   }
+  .thumb:hover { box-shadow: 0 0 0 2px var(--navy); }
   .no-foto { color: #94a3b8; text-align: center; }
   .note {
     margin-top: 14px;
@@ -122,6 +125,24 @@
     border-left: 4px solid #b45309;
     padding: 10px 14px;
     border-radius: 4px;
+  }
+  #hoverPreview {
+    position: fixed;
+    display: none;
+    z-index: 9999;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 12px 32px rgba(15,41,74,0.25);
+    pointer-events: none;
+  }
+  #hoverPreview img {
+    display: block;
+    width: 280px;
+    height: auto;
+    max-height: 340px;
+    object-fit: contain;
   }
   @media print {
     header, .controls, .note { display: none !important; }
@@ -145,10 +166,44 @@
     </div>
     <div class="control-group">
       <label for="searchInput">Buscar:</label>
-      <input type="text" id="searchInput" placeholder="Medicamento o presentación…">
+      <input type="text" id="searchInput" placeholder="Medicamento, presentación o categoría…">
+    </div>
+    <div class="control-group">
+      <label for="filterTherapeutic">Categoría:</label>
+      <select id="filterTherapeutic">
+        <option value="">Todas</option>
+        <option value="antibiotico">Antibiótico / antimicrobiano</option>
+        <option value="antipiretico">Antipirético / analgésico</option>
+        <option value="desinflamatorio">Desinflamatorio / corticoide</option>
+        <option value="antihistaminico">Antihistamínico</option>
+        <option value="respiratorio">Respiratorio</option>
+        <option value="gastrointestinal">Gastrointestinal</option>
+        <option value="neurologico">Neurológico / psicotrópico</option>
+        <option value="cardiovascular">Cardiovascular / diurético</option>
+        <option value="antiparasitario">Antiparasitario</option>
+        <option value="otro">Otro</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label for="filterForm">Forma:</label>
+      <select id="filterForm">
+        <option value="">Todas</option>
+        <option value="suspension">Suspensión / jarabe</option>
+        <option value="tableta">Tabletas / comprimidos</option>
+        <option value="capsula">Cápsulas</option>
+        <option value="gotas">Gotas</option>
+        <option value="supositorio">Supositorio</option>
+        <option value="inyectable">Inyectable</option>
+        <option value="inhalado">Aerosol / inhalado / nebulizar</option>
+        <option value="topico">Crema / ungüento / tópico</option>
+        <option value="otico_oftalmico">Ótico / oftálmico</option>
+        <option value="polvo">Polvo / sobre / granulado</option>
+        <option value="otro">Otro</option>
+      </select>
     </div>
     <input type="file" id="fileInput" accept=".xlsx" style="display:none">
     <button type="button" id="btnLoadFile">Cargar Excel (.xlsx)</button>
+    <button type="button" id="btnClearFilters">Limpiar filtros</button>
     <button type="button" onclick="window.print()">Imprimir / PDF</button>
   </div>
 
@@ -156,7 +211,7 @@
     <table>
       <thead>
         <tr>
-         <th style="width:120px;">Foto</th>
+          <th style="width:120px;">Foto</th>
           <th>Medicamento</th>
           <th>Presentación</th>
           <th>Referencia / Dosis (Taketomo)</th>
@@ -174,8 +229,12 @@
   </div>
 
   <div class="note">
-    <strong>Nota clínica:</strong> Los cálculos se generan a partir de las fórmulas y datos de <code>Medicinas_Pedia_Calculo_Dosis_Taketomo.xlsx</code> (Taketomo). Verifique siempre las dosis contra el Manual impreso o la ficha técnica antes de prescribir. Herramienta de apoyo; no sustituye el juicio clínico.
+    <strong>Nota clínica:</strong> Las categorías terapéuticas y formas farmacéuticas son orientativas y se generan a partir del nombre y la presentación. Los cálculos usan las fórmulas de <code>Medicinas_Pedia_Calculo_Dosis_Taketomo.xlsx</code> (Taketomo). Verifique siempre las dosis contra el Manual impreso o la ficha técnica antes de prescribir. Herramienta de apoyo; no sustituye el juicio clínico.
   </div>
+</div>
+
+<div id="hoverPreview">
+  <img id="hoverPreviewImg" alt="">
 </div>
 
 <script>
@@ -183,7 +242,6 @@ const EXCEL_FILE = "Medicinas_Pedia_Calculo_Dosis_Taketomo.xlsx";
 let ROWS = [];
 let PHOTO_URLS = new Map();
 
-// ---------- Utilidades ----------
 function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -195,7 +253,76 @@ function natSort(arr) {
   return arr.sort(coll.compare);
 }
 
-// ---------- Parser de fórmulas de dosis ----------
+function normText(s) {
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+// ---------- Categorías ----------
+const THERAPEUTIC_PATTERNS = {
+  antibiotico: /aciclovir|amoxicilina|ampicilina|azitromicina|cefaclor|cefadroxilo|cefuroxima|cefalexina|cefixima|cefotaxima|ceftazidima|ceftriaxona|claritromicina|clindamicina|dicloxacilina|eritromicina|fosfomicina|gentamicina|lincomicina|metronidazol|nitrofurantoina|penicilina|trimetoprim|sulfametoxazol|albendazol|mebendazol|nitazoxanida|nifuroxazida|furazolidona/,
+  antipiretico: /paracetamol|ibuprofeno|metamizol|naproxeno|diclofenaco|ketorolaco|nimesulide/,
+  desinflamatorio: /ibuprofeno|naproxeno|diclofenaco|ketorolaco|nimesulide|betametasona|dexametasona|hidrocortisona|metilprednisolona|prednisona|beclometasona|budesonide|mometasona/,
+  antihistaminico: /cetirizina|clorfenamina|desloratadina|difenhidramina|loratadina|ketotifeno/,
+  respiratorio: /ambroxol|bromhexina|aminofilina|beclometasona|budesonide|dextrometorfano|epinefrina|montelukast|salbutamol|salmeterol|mometasona/,
+  gastrointestinal: /butilhioscina|caolin|furazolidona|cisaprida|difenidol|dimenhidrinato|dimeticona|metoclopramida|omeprazol|ondansetron|picosulfato|racecadotrilo|ranitidina|carbon activado|nifuroxazida/,
+  neurologico: /acido valproico|valproato|carbamazepina|clonazepam|diazepam|fenitoina|levetiracetam|midazolam|oxcarbazepina/,
+  cardiovascular: /captopril|espironolactona|furosemida/,
+  antiparasitario: /albendazol|mebendazol|nitazoxanida|metronidazol|nifuroxazida|furazolidona/
+};
+
+const FORM_PATTERNS = {
+  suspension: /suspension|jarabe/,
+  tableta: /tableta|comprimido|tabs|gragea/,
+  capsula: /capsula|caps\b/,
+  gotas: /gotas/,
+  supositorio: /supositorio/,
+  inyectable: /inyect|ampolla|amp\b|vial|sol\.?\s*iny/,
+  inhalado: /aerosol|inhal|nebuliz|disparo|spray nasal/,
+  topico: /crema|unguento|gel|topico/,
+  otico_oftalmico: /otic|oftalm|colirio/,
+  polvo: /polvo|sobre|granulado/
+};
+
+const THERAPEUTIC_LABELS = {
+  antibiotico: "antibiotico antimicrobiano",
+  antipiretico: "antipiretico analgesico",
+  desinflamatorio: "desinflamatorio corticoide antiinflamatorio",
+  antihistaminico: "antihistaminico alergia",
+  respiratorio: "respiratorio asma bronquial",
+  gastrointestinal: "gastrointestinal digestivo",
+  neurologico: "neurologico psicotropico antiepileptico",
+  cardiovascular: "cardiovascular diuretico",
+  antiparasitario: "antiparasitario",
+  otro: "otro"
+};
+
+const FORM_LABELS = {
+  suspension: "suspension jarabe liquido oral",
+  tableta: "tableta comprimido pastilla",
+  capsula: "capsula",
+  gotas: "gotas",
+  supositorio: "supositorio rectal",
+  inyectable: "inyectable ampolla vial",
+  inhalado: "inhalado aerosol nebulizar",
+  topico: "topico crema unguento",
+  otico_oftalmico: "otico oftalmico colirio",
+  polvo: "polvo sobre granulado",
+  otro: "otro"
+};
+
+function detectTherapeutic(name) {
+  const n = normText(name);
+  const cats = Object.keys(THERAPEUTIC_PATTERNS).filter(k => THERAPEUTIC_PATTERNS[k].test(n));
+  return cats.length ? cats : ["otro"];
+}
+
+function detectForms(presentation) {
+  const n = normText(presentation);
+  const cats = Object.keys(FORM_PATTERNS).filter(k => FORM_PATTERNS[k].test(n));
+  return cats.length ? cats : ["otro"];
+}
+
+// ---------- Fórmulas y cálculo ----------
 function parseDoseFormula(f, fallbackText) {
   if (!f) {
     if (fallbackText && !fallbackText.startsWith("#")) {
@@ -206,7 +333,6 @@ function parseDoseFormula(f, fallbackText) {
   }
   f = String(f).trim();
   if (!f.startsWith("=")) f = "=" + f;
-
   if (/no ponderal/i.test(f)) return { type: "nonponderal", text: f };
 
   const hasMin = /MIN\s*\(/i.test(f);
@@ -264,7 +390,6 @@ function calcRow(weight, item) {
     }
     return "";
   }
-
   return {
     max: fmtObj(item.max),
     min: fmtObj(item.min),
@@ -274,11 +399,10 @@ function calcRow(weight, item) {
   };
 }
 
-// ---------- Cargar fotos desde el ZIP del XLSX ----------
+// ---------- Fotos ----------
 async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
   const urls = new Map();
   if (typeof JSZip === "undefined") return urls;
-
   try {
     const zip = await JSZip.loadAsync(arrayBuffer);
     const mediaFiles = natSort(
@@ -309,13 +433,11 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
       return t;
     }
 
-    // 1) Intentar mapeo exacto por XML (DISPIMG / drawing / richData)
     const rowToMedia = new Map();
     const sheetXmlFile = Object.keys(zip.files).find(p => /^xl\/worksheets\/sheet\d+\.xml$/.test(p));
     let sheetXmlText = "";
     if (sheetXmlFile) sheetXmlText = await zip.file(sheetXmlFile).async("string");
 
-    // WPS cellimages.xml
     const ciFile = Object.keys(zip.files).find(p => /^xl\/cellimages\.xml$/i.test(p));
     if (ciFile && sheetXmlText) {
       const ciText = await zip.file(ciFile).async("string");
@@ -345,7 +467,6 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
       });
     }
 
-    // Excel 365 Rich Data (vm)
     const metaF = zip.file("xl/metadata.xml");
     const rvF = zip.file("xl/richData/rdrichvalue.xml");
     const relF = zip.file("xl/richData/richValueRel.xml");
@@ -390,7 +511,6 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
           const bkIndex = parseInt(vm, 10) - 1;
           const rvIndex = bkToRv[bkIndex];
           if (rvIndex === null || rvIndex === undefined) return;
-          // Probar 0-based y 1-based
           let relIdx = rvToRel[rvIndex];
           if (relIdx === null || relIdx === undefined) relIdx = rvToRel[rvIndex - 1];
           if (relIdx === null || relIdx === undefined) return;
@@ -405,7 +525,6 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
       }
     }
 
-    // 2) Si no se mapearon todas, usar respaldo secuencial para filas con foto (#VALUE! / DISPIMG / vm)
     const rowsNeedingPhoto = [];
     ROWS.forEach(item => {
       if (item.hasPhotoPlaceholder && !rowToMedia.has(item.row)) {
@@ -422,7 +541,6 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
       }
     });
 
-    // 3) Crear Blob URLs solo para las filas que tienen foto
     for (const [rowNum, mediaPath] of rowToMedia.entries()) {
       const f = zip.file(mediaPath);
       if (!f) continue;
@@ -439,7 +557,7 @@ async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
   return urls;
 }
 
-// ---------- Procesar el Excel ----------
+// ---------- Procesar Excel ----------
 async function processExcel(arrayBuffer) {
   const status = document.getElementById("statusBadge");
   status.textContent = "Leyendo Excel…";
@@ -450,7 +568,6 @@ async function processExcel(arrayBuffer) {
     : wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
 
-  // Peso inicial de C1
   const c1 = ws["C1"];
   const defaultWeight = (c1 && typeof c1.v === "number" && c1.v > 0) ? c1.v : 10;
   document.getElementById("weightInput").value = defaultWeight;
@@ -502,6 +619,14 @@ async function processExcel(arrayBuffer) {
       fForm.toUpperCase().includes("DISPIMG") ||
       (cellF && (cellF.v === undefined || cellF.v === null) && fForm.length > 0);
 
+    const terCats = detectTherapeutic(currentMed);
+    const formCats = detectForms(b);
+    const searchIndex = normText([
+      currentMed, b, c,
+      ...terCats.map(k => THERAPEUTIC_LABELS[k] || k),
+      ...formCats.map(k => FORM_LABELS[k] || k)
+    ].join(" "));
+
     rows.push({
       row: r,
       name: currentMed,
@@ -509,41 +634,94 @@ async function processExcel(arrayBuffer) {
       reference: c,
       max: maxObj,
       min: minObj,
-      hasPhotoPlaceholder
+      hasPhotoPlaceholder,
+      therapeutic: terCats,
+      forms: formCats,
+      searchIndex
     });
   }
 
   ROWS = rows;
   status.textContent = "Extrayendo fotos…";
   PHOTO_URLS = await extractPhotosFromZip(arrayBuffer, rows);
-
   const nFotos = PHOTO_URLS.size;
   status.textContent = `${rows.length} presentaciones · ${nFotos} fotos`;
   renderTable();
 }
 
+// ---------- Zoom flotante ----------
+const hoverPreview = document.getElementById("hoverPreview");
+const hoverPreviewImg = document.getElementById("hoverPreviewImg");
+
+function movePreview(x, y) {
+  if (!hoverPreview || hoverPreview.style.display !== "block") return;
+  const pad = 16;
+  const rect = hoverPreview.getBoundingClientRect();
+  let left = x + pad;
+  let top = y + pad;
+  if (left + rect.width > window.innerWidth - 8) left = x - rect.width - pad;
+  if (top + rect.height > window.innerHeight - 8) top = y - rect.height - pad;
+  if (left < 8) left = 8;
+  if (top < 8) top = 8;
+  hoverPreview.style.left = left + "px";
+  hoverPreview.style.top = top + "px";
+}
+
+function showPreview(src, x, y) {
+  hoverPreviewImg.src = src;
+  hoverPreview.style.display = "block";
+  movePreview(x, y);
+}
+
+function hidePreview() {
+  if (hoverPreview) hoverPreview.style.display = "none";
+}
+
+document.getElementById("tbody").addEventListener("mouseover", (e) => {
+  const img = e.target.closest("img.thumb");
+  if (!img) return;
+  showPreview(img.src, e.clientX, e.clientY);
+});
+document.getElementById("tbody").addEventListener("mousemove", (e) => {
+  if (hoverPreview && hoverPreview.style.display === "block") {
+    movePreview(e.clientX, e.clientY);
+  }
+});
+document.getElementById("tbody").addEventListener("mouseout", (e) => {
+  const img = e.target.closest("img.thumb");
+  if (img) hidePreview();
+});
+
 // ---------- Renderizar tabla ----------
 function renderTable() {
   const weight = parseFloat(document.getElementById("weightInput").value) || 0;
-  const search = document.getElementById("searchInput").value.trim().toLowerCase();
+  const search = normText(document.getElementById("searchInput").value.trim());
+  const fTer = document.getElementById("filterTherapeutic").value;
+  const fForm = document.getElementById("filterForm").value;
   const tbody = document.getElementById("tbody");
+  const status = document.getElementById("statusBadge");
 
   if (!ROWS.length) return;
 
   const filtered = ROWS.filter(item => {
-    if (!search) return true;
-    return (
-      item.name.toLowerCase().includes(search) ||
-      item.presentation.toLowerCase().includes(search) ||
-      item.reference.toLowerCase().includes(search)
-    );
+    if (search && !item.searchIndex.includes(search)) return false;
+    if (fTer && !item.therapeutic.includes(fTer)) return false;
+    if (fForm && !item.forms.includes(fForm)) return false;
+    return true;
   });
+
+  if (filtered.length === ROWS.length) {
+    status.textContent = `${ROWS.length} presentaciones · ${PHOTO_URLS.size} fotos`;
+  } else {
+    status.textContent = `${filtered.length} de ${ROWS.length} presentaciones · ${PHOTO_URLS.size} fotos`;
+  }
 
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:18px;color:#5a687a;">Sin resultados.</td></tr>`;
     return;
   }
 
+  hidePreview();
   let html = "";
   for (const item of filtered) {
     const res = calcRow(weight, item);
@@ -596,8 +774,17 @@ document.getElementById("fileInput").addEventListener("change", async (e) => {
   await processExcel(buf);
 });
 
+document.getElementById("btnClearFilters").addEventListener("click", () => {
+  document.getElementById("searchInput").value = "";
+  document.getElementById("filterTherapeutic").value = "";
+  document.getElementById("filterForm").value = "";
+  renderTable();
+});
+
 document.getElementById("weightInput").addEventListener("input", renderTable);
 document.getElementById("searchInput").addEventListener("input", renderTable);
+document.getElementById("filterTherapeutic").addEventListener("change", renderTable);
+document.getElementById("filterForm").addEventListener("change", renderTable);
 
 tryAutoLoad();
 </script>
