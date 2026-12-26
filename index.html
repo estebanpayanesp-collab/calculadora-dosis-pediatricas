@@ -1,110 +1,605 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculadora de Dosis Pediátricas — Taketomo</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6f9; color: #1b2430; }
-  h1 { color: #0f294a; font-size: 1.4rem; margin-top: 0; }
-  .controls { margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  label { font-weight: 600; color: #0f294a; font-size: 14px; }
-  input[type="number"] { padding: 8px 12px; font-size: 16px; width: 120px; border: 1px solid #cbd5e1; border-radius: 6px; }
-  input[type="text"] { padding: 8px 12px; font-size: 14px; width: 320px; border: 1px solid #cbd5e1; border-radius: 6px; }
-  table { border-collapse: collapse; width: 100%; background: white; font-size: 13px; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
-  th { background: #e8eef6; color: #0f294a; position: sticky; top: 0; z-index: 1; }
+  :root {
+    --navy: #0f294a;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1b2430;
+    --muted: #5a687a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  header h1 { margin: 0; font-size: 1.15rem; }
+  .status-badge {
+    background: rgba(255,255,255,0.15);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+  }
+  .wrap { max-width: 1400px; margin: 16px auto; padding: 0 14px 40px; }
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  label { font-weight: 600; color: var(--navy); font-size: 0.9rem; }
+  input[type="number"], input[type="text"] {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 0.95rem;
+  }
+  input[type="number"] { width: 110px; font-size: 1.05rem; font-weight: 700; }
+  input[type="text"] { width: 260px; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--navy);
+    background: #fff;
+    color: var(--navy);
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  button:hover { background: #e8eef6; }
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: auto;
+    max-height: calc(100vh - 170px);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  th {
+    background: #e8eef6;
+    color: var(--navy);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    font-size: 0.82rem;
+  }
   tr:nth-child(even) { background: #f9fafb; }
-  .note { font-size: 12px; color: #5a687a; margin-top: 16px; padding: 12px; background: #fff; border-left: 4px solid #b45309; }
-  .med-name { font-weight: 600; color: #0f294a; }
+  .med-name { font-weight: 700; color: var(--navy); }
+  .thumb {
+    height: 54px;
+    width: 54px;
+    object-fit: contain;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    display: block;
+  }
+  .no-foto { color: #94a3b8; text-align: center; }
+  .note {
+    margin-top: 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: #fff;
+    border-left: 4px solid #b45309;
+    padding: 10px 14px;
+    border-radius: 4px;
+  }
+  @media print {
+    header, .controls, .note { display: none !important; }
+    .table-wrap { max-height: none; border: none; }
+    body { background: #fff; }
+  }
 </style>
 </head>
 <body>
-<h1>Calculadora de Dosis Pediátricas — Taketomo</h1>
-<div class="controls">
-  <label>Peso del paciente (kg): <input type="number" id="weight" value="10" step="0.1" min="0.5"></label>
-  <label>Buscar: <input type="text" id="search" placeholder="Medicamento o presentación..."></label>
+
+<header>
+  <h1>Calculadora de Dosis Pediátricas — Taketomo</h1>
+  <span class="status-badge" id="statusBadge">Cargando Excel…</span>
+</header>
+
+<div class="wrap">
+  <div class="controls">
+    <div class="control-group">
+      <label for="weightInput">Peso del paciente (kg):</label>
+      <input type="number" id="weightInput" value="10" step="0.1" min="0.5">
+    </div>
+    <div class="control-group">
+      <label for="searchInput">Buscar:</label>
+      <input type="text" id="searchInput" placeholder="Medicamento o presentación…">
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx" style="display:none">
+    <button type="button" id="btnLoadFile">Cargar Excel (.xlsx)</button>
+    <button type="button" onclick="window.print()">Imprimir / PDF</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:64px;">Foto</th>
+          <th>Medicamento</th>
+          <th>Presentación</th>
+          <th>Referencia / Dosis (Taketomo)</th>
+          <th>Dosis máx/día</th>
+          <th>Dosis mín/día</th>
+          <th>2 tomas (c/12h)</th>
+          <th>3 tomas (c/8h)</th>
+          <th>4 tomas (c/6h)</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="9" style="text-align:center; padding:24px;">Cargando archivo Excel…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <strong>Nota clínica:</strong> Los cálculos se generan a partir de las fórmulas y datos de <code>Medicinas_Pedia_Calculo_Dosis_Taketomo.xlsx</code> (Taketomo). Verifique siempre las dosis contra el Manual impreso o la ficha técnica antes de prescribir. Herramienta de apoyo; no sustituye el juicio clínico.
+  </div>
 </div>
-<table>
-  <thead>
-    <tr>
-      <th>Medicamento</th>
-      <th>Presentación</th>
-      <th>Referencia / Dosis (Taketomo)</th>
-      <th>Dosis máx/día</th>
-      <th>Dosis mín/día</th>
-      <th>2 tomas (c/12h)</th>
-      <th>3 tomas (c/8h)</th>
-      <th>4 tomas (c/6h)</th>
-    </tr>
-  </thead>
-  <tbody id="tbody"></tbody>
-</table>
-<p class="note">Los cálculos se basan en las fórmulas del Excel original y se recalculan automáticamente al cambiar el peso. Verifique siempre contra el Manual de Taketomo y la ficha técnica del producto. Herramienta de apoyo; no sustituye el juicio clínico.</p>
+
 <script>
-const DATA = [{"name":"Aciclovir","presentation":"Suspensión 200 mg/5ml","reference":"Taketomo: Varicela/HSV 20 mg/kg/dosis VO c/6h (máx 800 mg/dosis); rango 40-80 mg/kg/día","max":{"type":"fixed","text":"800 mg (20 mL)"},"min":{"type":"fixed","text":"400 mg (10 mL)"}},{"name":"Aciclovir","presentation":"Tabletas 200 mg","reference":"Taketomo: Varicela/HSV 20 mg/kg/dosis VO c/6h (máx 800 mg/dosis); rango 40-80 mg/kg/día","max":{"type":"fixed","text":"800 mg (4 tabletas)"},"min":{"type":"fixed","text":"400 mg (2 tabletas)"}},{"name":"Aciclovir","presentation":"Tabletas 400 mg","reference":"Taketomo: Varicela/HSV 20 mg/kg/dosis VO c/6h (máx 800 mg/dosis); rango 40-80 mg/kg/día","max":{"type":"fixed","text":"800 mg (2 tabletas)"},"min":{"type":"fixed","text":"400 mg (1 tabletas)"}},{"name":"Aciclovir","presentation":"Crema","reference":"Taketomo: Uso tópico (no ponderal). Aplicar c/3-4h","max":{"type":"nonponderal","text":"No ponderal (tópico)"},"min":{"type":"nonponderal","text":"No ponderal (tópico)"}},{"name":"Aciclovir","presentation":"Spray","reference":"Taketomo: Uso tópico (no ponderal)","max":{"type":"nonponderal","text":"No ponderal (tópico)"},"min":{"type":"nonponderal","text":"No ponderal (tópico)"}},{"name":"Ácido valproico","presentation":"Comprimidos 125 mg","reference":"Taketomo: Inicial 10-15 mg/kg/día div c/8-12h; mantenim. 30-60 mg/kg/día","max":{"type":"fixed","text":"150 mg (1.2 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.8 comprimidos)"}},{"name":"Ácido valproico","presentation":"Comprimidos 250 mg","reference":"Taketomo: Inicial 10-15 mg/kg/día div c/8-12h; mantenim. 30-60 mg/kg/día","max":{"type":"fixed","text":"150 mg (0.6 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.4 comprimidos)"}},{"name":"Ácido valproico","presentation":"Comprimidos 500 mg","reference":"Taketomo: Inicial 10-15 mg/kg/día div c/8-12h; mantenim. 30-60 mg/kg/día","max":{"type":"fixed","text":"150 mg (0.3 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.2 comprimidos)"}},{"name":"Ambroxol","presentation":"Gotas 7.5 mg/ml.","reference":"No listado en Taketomo. Ref. ped.: 1.2-1.6 mg/kg/día div c/8-12h (>1 año)","max":{"type":"fixed","text":"16 mg (2.13 mL)"},"min":{"type":"fixed","text":"12 mg (1.6 mL)"}},{"name":"Ambroxol","presentation":"Solución de 100 mg/100 ml","reference":"No listado en Taketomo. Ref. ped.: 1.2-1.6 mg/kg/día div c/8-12h (>1 año)","max":{"type":"fixed","text":"16 mg (16 mL)"},"min":{"type":"fixed","text":"12 mg (12 mL)"}},{"name":"Ambroxol","presentation":"Solución de 300 mg/100 ml","reference":"No listado en Taketomo. Ref. ped.: 1.2-1.6 mg/kg/día div c/8-12h (>1 año)","max":{"type":"fixed","text":"16 mg (5.33 mL)"},"min":{"type":"fixed","text":"12 mg (4 mL)"}},{"name":"Ambroxol","presentation":"Tabletas 30 mg","reference":"No listado en Taketomo. Ref. ped.: 1.2-1.6 mg/kg/día div c/8-12h (>1 año)","max":{"type":"fixed","text":"16 mg (0.53 tabletas)"},"min":{"type":"fixed","text":"12 mg (0.4 tabletas)"}},{"name":"Aminofilina","presentation":"Solución inyectable 250 mg/10 ml","reference":"Taketomo: Carga 5-6 mg/kg IV en 20-30 min; mantenim. 0.4-0.9 mg/kg/h","max":{"type":"fixed","text":"60 mg (2.4 mL)"},"min":{"type":"fixed","text":"50 mg (2 mL)"}},{"name":"Amoxicilina","presentation":"Suspensión 250 mg/5ml\n\nTAKETOMO\n1 a 3 meses: 20 a 30 mg/kg/dosis, div c/12 horas\nMayores de 3 meses: 25 a 50 mg/kg/dosis, div c/8 h ó 25 a 50 mg/kg/dosis, div c/12 h.","reference":"Taketomo: >3m 25-50 mg/kg/día div c/8-12h (OMA dosis alta 80-90 mg/kg/día div c/12h; máx 1500-3000 mg)","max":{"type":"fixed","text":"500 mg (10 mL)"},"min":{"type":"fixed","text":"250 mg (5 mL)"}},{"name":"Amoxicilina","presentation":"Suspensión 500 mg/5ml","reference":"Taketomo: >3m 25-50 mg/kg/día div c/8-12h (OMA 80-90 mg/kg/día div c/12h)","max":{"type":"fixed","text":"500 mg (5 mL)"},"min":{"type":"fixed","text":"250 mg (2.5 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 125 mg - 31.25 mg / 5 ml","reference":"Taketomo: 3m-16a <40kg 20-40 mg/kg/día c/8h (comp. amoxicilina)","max":{"type":"fixed","text":"400 mg (16 mL)"},"min":{"type":"fixed","text":"200 mg (8 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 125 mg - 31.25 mg / 5 ml","reference":"Taketomo: 3m-16a <40kg 20-40 mg/kg/día c/8h (comp. amoxicilina)","max":{"type":"fixed","text":"400 mg (16 mL)"},"min":{"type":"fixed","text":"200 mg (8 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 200 mg - 28.5 mg / 5 ml","reference":"Taketomo: 25-45 mg/kg/día div c/12h (comp. amoxicilina)","max":{"type":"fixed","text":"450 mg (11.25 mL)"},"min":{"type":"fixed","text":"250 mg (6.25 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 200 mg/28.5mg/5ml","reference":"Taketomo: 25-45 mg/kg/día div c/12h (comp. amoxicilina)","max":{"type":"fixed","text":"450 mg (11.25 mL)"},"min":{"type":"fixed","text":"250 mg (6.25 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 400 mg - 57 mg / 5 ml","reference":"Taketomo: 25-45 mg/kg/día div c/12h (comp. amoxicilina)","max":{"type":"fixed","text":"450 mg (5.63 mL)"},"min":{"type":"fixed","text":"250 mg (3.13 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 400 mg/57mg/5ml","reference":"Taketomo: 25-45 mg/kg/día div c/12h (comp. amoxicilina)","max":{"type":"fixed","text":"450 mg (5.63 mL)"},"min":{"type":"fixed","text":"250 mg (3.13 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 600 mg - 42.9 mg / 5 ml","reference":"Taketomo: OMA 90 mg/kg/día div c/12h (comp. amoxicilina; máx 3000 mg)","max":{"type":"fixed","text":"900 mg (7.5 mL)"},"min":{"type":"fixed","text":"800 mg (6.67 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Suspensión 600mg/42.9mg/5ml","reference":"Taketomo: OMA 90 mg/kg/día div c/12h (comp. amoxicilina; máx 3000 mg)","max":{"type":"fixed","text":"900 mg (7.5 mL)"},"min":{"type":"fixed","text":"800 mg (6.67 mL)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Tabletas 500/125 mg","reference":"Taketomo: ≥40kg 500 mg c/8h (máx 1500 mg/día amox)","max":{"type":"fixed","text":"400 mg (0.8 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.4 tabletas)"}},{"name":"Amoxicilina / ácido clavulánico","presentation":"Tabletas 875/125 mg","reference":"Taketomo: ≥40kg 875 mg c/12h (máx 1750 mg/día amox)","max":{"type":"fixed","text":"450 mg (0.51 tabletas)"},"min":{"type":"fixed","text":"250 mg (0.29 tabletas)"}},{"name":"Amoxi / clav - CLAMOXIN / ALVI-TEC","presentation":"Solución inyectable 100 mg/2ml","reference":"Taketomo: 25-40 mg/kg/día c/8h (comp. amoxicilina)","max":{"type":"fixed","text":"400 mg (8 mL)"},"min":{"type":"fixed","text":"250 mg (5 mL)"}},{"name":"Amoxi / clav - CLAMOXIN / ALVI-TEC","presentation":"Solución inyectable 250 mg/2ml","reference":"Taketomo: 25-40 mg/kg/día c/8h (comp. amoxicilina)","max":{"type":"fixed","text":"400 mg (3.2 mL)"},"min":{"type":"fixed","text":"250 mg (2 mL)"}},{"name":"Amoxi / clav - CLAMOXIN / ALVI-TEC","presentation":"Solución inyectable 500 mg/2ml","reference":"Taketomo: 25-40 mg/kg/día c/8h (comp. amoxicilina)","max":{"type":"fixed","text":"400 mg (1.6 mL)"},"min":{"type":"fixed","text":"250 mg (1 mL)"}},{"name":"Ampicilina","presentation":"Suspensión 125 mg/5ml.","reference":"Taketomo: VO 50-100 mg/kg/día div c/6h (máx 2-4 g/día)","max":{"type":"fixed","text":"1000 mg (40 mL)"},"min":{"type":"fixed","text":"500 mg (20 mL)"}},{"name":"Ampicilina","presentation":"Suspensión 250 mg/5ml.","reference":"Taketomo: VO 50-100 mg/kg/día div c/6h (máx 2-4 g/día)","max":{"type":"fixed","text":"1000 mg (20 mL)"},"min":{"type":"fixed","text":"500 mg (10 mL)"}},{"name":"Ampicilina","presentation":"Suspensión 500 mg/5ml.","reference":"Taketomo: VO 50-100 mg/kg/día div c/6h (máx 2-4 g/día)","max":{"type":"fixed","text":"1000 mg (10 mL)"},"min":{"type":"fixed","text":"500 mg (5 mL)"}},{"name":"Ampicilina","presentation":"Solución inyectable 500 mg","reference":"Taketomo: IM/IV 100-200 mg/kg/día div c/6h (meningitis hasta 400; máx 12 g)","max":{"type":"fixed","text":"2000 mg (4 viales)"},"min":{"type":"fixed","text":"1000 mg (2 viales)"}},{"name":"Ampicilina","presentation":"Solución inyectable 1 g","reference":"Taketomo: IM/IV 100-200 mg/kg/día div c/6h (meningitis hasta 400; máx 12 g)","max":{"type":"fixed","text":"2000 mg (2 viales)"},"min":{"type":"fixed","text":"1000 mg (1 viales)"}},{"name":"Albendazol","presentation":"Tabletas 200 mg","reference":"Taketomo: >2 años 400 mg DU (1-2 años: 200 mg DU)","max":{"type":"fixed","text":"400 mg DU (2 tabs); 1-2a: 200 mg"},"min":{"type":"fixed","text":"400 mg DU (2 tabs); 1-2a: 200 mg"}},{"name":"Albendazol","presentation":"Suspensión 2 g/100 ml (20 mg/ml)","reference":"Taketomo: >2 años 400 mg DU (1-2 años: 200 mg DU)","max":{"type":"fixed","text":"400 mg DU (20 mL); 1-2a: 200 mg"},"min":{"type":"fixed","text":"400 mg DU (20 mL); 1-2a: 200 mg"}},{"name":"Azitromicina","presentation":"Suspensión 200mg/5ml","reference":"Taketomo: 10 mg/kg/día c/24h x 3d (máx 500 mg/día)","max":{"type":"fixed","text":"100 mg (2.5 mL)"},"min":{"type":"fixed","text":"100 mg (2.5 mL)"}},{"name":"Azitromicina","presentation":"Tabletas 500mg. Caja con 3 tabletas","reference":"Taketomo: 10 mg/kg/día c/24h x 3d (máx 500 mg/día)","max":{"type":"fixed","text":"100 mg (0.2 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.2 tabletas)"}},{"name":"Beclometasona","presentation":"Suspensión aerosol 50 mcg por disparo. Duran 200 disparos.","reference":"Taketomo: Inhalado no ponderal (40-80 mcg c/12h inicial)","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Beclometasona","presentation":"Suspensión aerosol 100 mcg por disparo. Duran 200 disparos.","reference":"Taketomo: Inhalado no ponderal","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Beclometasona","presentation":"Suspensión aerosol 250 mcg por disparo. Duran 200 disparos.","reference":"Taketomo: Inhalado no ponderal","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Betametasona","presentation":"Sol gotas 0.5 mg/ml Fco con 30 y 60 ml","reference":"Taketomo: 0.0175-0.25 mg/kg/día div c/6-8h (máx 8 mg/día)","max":{"type":"fixed","text":"2.5 mg (5 mL)"},"min":{"type":"fixed","text":"0.2 mg (0.35 mL)"}},{"name":"Bromhexina","presentation":"Solución 80mg/100ml Fco con 100ml","reference":"No listado en Taketomo. Ref. ped.: 0.5-1 mg/kg/día div c/8h","max":{"type":"fixed","text":"10 mg (12.5 mL)"},"min":{"type":"fixed","text":"5 mg (6.25 mL)"}},{"name":"Bromhexina","presentation":"Solución 160mg/100ml Fco con 100ml","reference":"No listado en Taketomo. Ref. ped.: 0.5-1 mg/kg/día div c/8h","max":{"type":"fixed","text":"10 mg (6.25 mL)"},"min":{"type":"fixed","text":"5 mg (3.13 mL)"}},{"name":"Budesonide","presentation":"Aerosol 100 mcg por disparo","reference":"Taketomo: Inhalado no ponderal","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Budesonide","presentation":"Aerosol 200 mcg por disparo","reference":"Taketomo: Inhalado no ponderal","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Budesonide","presentation":"Susp para nebulizar 0.25 mg","reference":"Taketomo: Nebulizado 0.25-0.5 mg c/12-24h (crup 2 mg DU)","max":{"type":"nonponderal","text":"No ponderal (nebulizado)"},"min":{"type":"nonponderal","text":"No ponderal (nebulizado)"}},{"name":"Budesonide","presentation":"Susp para nebulizar 0.5 mg","reference":"Taketomo: Nebulizado 0.25-0.5 mg c/12-24h (crup 2 mg DU)","max":{"type":"nonponderal","text":"No ponderal (nebulizado)"},"min":{"type":"nonponderal","text":"No ponderal (nebulizado)"}},{"name":"Butilhioscina","presentation":"Gotas 6.67mg/ml","reference":"No listado en Taketomo. Ref. ped.: 0.3-0.6 mg/kg/dosis c/6-8h (máx 1.5 mg/kg/día)","max":{"type":"fixed","text":"15 mg (2.25 mL)"},"min":{"type":"fixed","text":"9 mg (1.35 mL)"}},{"name":"Butilhioscina","presentation":"Tabs 10 mg.","reference":"No listado en Taketomo. Ref. ped.: >6a 10-20 mg c/6-8h","max":{"type":"fixed","text":"15 mg (1.5 tabletas)"},"min":{"type":"fixed","text":"9 mg (0.9 tabletas)"}},{"name":"Butilhioscina","presentation":"Amp. 20mg","reference":"No listado en Taketomo. Ref. ped.: 0.3-0.6 mg/kg/dosis IM/IV (máx 1.5 mg/kg/día)","max":{"type":"fixed","text":"15 mg (0.75 amp)"},"min":{"type":"fixed","text":"9 mg (0.45 amp)"}},{"name":"Caolín / Furazolidona / Pectina (Exofur)","presentation":"Suspensión 666 mg / 20 g / 1 g / 100 ml","reference":"Ref. furazolidona: 5-7 mg/kg/día div c/6h (máx 400 mg/día)","max":{"type":"fixed","text":"70 mg (10.51 mL)"},"min":{"type":"fixed","text":"50 mg (7.51 mL)"}},{"name":"Captopril","presentation":"Tabletas de 25 mg","reference":"Taketomo: 0.3-0.5 mg/kg/dosis c/8h (máx 6 mg/kg/día)","max":{"type":"fixed","text":"15 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"9 mg (0.36 tabletas)"}},{"name":"Captopril","presentation":"Tabletas de 50 mg","reference":"Taketomo: 0.3-0.5 mg/kg/dosis c/8h (máx 6 mg/kg/día)","max":{"type":"fixed","text":"15 mg (0.3 tabletas)"},"min":{"type":"fixed","text":"9 mg (0.18 tabletas)"}},{"name":"Carbamazepina","presentation":"Susp 2g/100 ml (100mg/5 ml) Fco con 120 ml","reference":"Taketomo: Inicial 10-20 mg/kg/día div c/8-12h (máx 35 mg/kg/día)","max":{"type":"fixed","text":"200 mg (10 mL)"},"min":{"type":"fixed","text":"100 mg (5 mL)"}},{"name":"Carbamazepina","presentation":"Compr 200 mg Caja con 10, 20, 30 y 50","reference":"Taketomo: Inicial 10-20 mg/kg/día div c/8-12h (máx 35 mg/kg/día)","max":{"type":"fixed","text":"200 mg (1 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.5 comprimidos)"}},{"name":"Carbón activado","presentation":"DAR DE 1-6 DOSIS.","reference":"Taketomo: 1 g/kg/dosis VO (máx 50 g/dosis)","max":{"type":"fixed","text":"10000 mg (10 g)"},"min":{"type":"fixed","text":"10000 mg (10 g)"}},{"name":"Cefaclor","presentation":"Susp 125 mg/5ml Fco con 75ml","reference":"Taketomo: 20-40 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"400 mg (16 mL)"},"min":{"type":"fixed","text":"200 mg (8 mL)"}},{"name":"Cefaclor","presentation":"Susp 250 mg/5ml Fco con 75ml","reference":"Taketomo: 20-40 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"400 mg (8 mL)"},"min":{"type":"fixed","text":"200 mg (4 mL)"}},{"name":"Cefaclor","presentation":"Caps 250 mg","reference":"Taketomo: 20-40 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"400 mg (1.6 cápsulas)"},"min":{"type":"fixed","text":"200 mg (0.8 cápsulas)"}},{"name":"Cefaclor","presentation":"Caps 500 mg","reference":"Taketomo: 20-40 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"400 mg (0.8 cápsulas)"},"min":{"type":"fixed","text":"200 mg (0.4 cápsulas)"}},{"name":"Cefadroxilo","presentation":"Susp 250 mg/5ml Fco con 100 ml","reference":"Taketomo: 30 mg/kg/día div c/12-24h (máx 2 g/día)","max":{"type":"fixed","text":"300 mg (6 mL)"},"min":{"type":"fixed","text":"300 mg (6 mL)"}},{"name":"Cefadroxilo","presentation":"Susp 500 mg/5ml Fco con 100 ml","reference":"Taketomo: 30 mg/kg/día div c/12-24h (máx 2 g/día)","max":{"type":"fixed","text":"300 mg (3 mL)"},"min":{"type":"fixed","text":"300 mg (3 mL)"}},{"name":"Cefadroxilo","presentation":"Tabs 250 mg","reference":"Taketomo: 30 mg/kg/día div c/12-24h (máx 2 g/día)","max":{"type":"fixed","text":"300 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"300 mg (1.2 tabletas)"}},{"name":"Cefadroxilo","presentation":"Tabs 500mg","reference":"Taketomo: 30 mg/kg/día div c/12-24h (máx 2 g/día)","max":{"type":"fixed","text":"300 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"300 mg (0.6 tabletas)"}},{"name":"Cefuroxima","presentation":"Susp 125 mg/5ml","reference":"Taketomo: 20-30 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"300 mg (12 mL)"},"min":{"type":"fixed","text":"200 mg (8 mL)"}},{"name":"Cefuroxima","presentation":"Susp 250 mg/5ml","reference":"Taketomo: 20-30 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"300 mg (6 mL)"},"min":{"type":"fixed","text":"200 mg (4 mL)"}},{"name":"Cefuroxima","presentation":"Tabs 250 mg","reference":"Taketomo: 20-30 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"300 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.8 tabletas)"}},{"name":"Cefuroxima","presentation":"Tabs 500 mg","reference":"Taketomo: 20-30 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"300 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.4 tabletas)"}},{"name":"Cefuroxima","presentation":"Iny 750mg","reference":"Taketomo: IV/IM 75-150 mg/kg/día div c/8h (máx 6 g/día)","max":{"type":"fixed","text":"1500 mg (2 viales)"},"min":{"type":"fixed","text":"750 mg (1 viales)"}},{"name":"Cefalexina","presentation":"Susp 125 mg / 5 ml","reference":"Taketomo: 25-50 mg/kg/día div c/6-12h (máx 4 g/día)","max":{"type":"fixed","text":"500 mg (20 mL)"},"min":{"type":"fixed","text":"250 mg (10 mL)"}},{"name":"Cefalexina","presentation":"Susp 250 mg / 5 ml","reference":"Taketomo: 25-50 mg/kg/día div c/6-12h (máx 4 g/día)","max":{"type":"fixed","text":"500 mg (10 mL)"},"min":{"type":"fixed","text":"250 mg (5 mL)"}},{"name":"Cefalexina","presentation":"Tabs 250 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6-12h (máx 4 g/día)","max":{"type":"fixed","text":"500 mg (2 tabletas)"},"min":{"type":"fixed","text":"250 mg (1 tabletas)"}},{"name":"Cefalexina","presentation":"Tabs 500 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6-12h (máx 4 g/día)","max":{"type":"fixed","text":"500 mg (1 tabletas)"},"min":{"type":"fixed","text":"250 mg (0.5 tabletas)"}},{"name":"Cefixima","presentation":"Susp 2g/100ml Fco con 50 o 100 ml","reference":"Taketomo: 8 mg/kg/día c/12-24h (máx 400 mg/día)","max":{"type":"fixed","text":"80 mg (4 mL)"},"min":{"type":"fixed","text":"80 mg (4 mL)"}},{"name":"Cefixima","presentation":"Suspensión 100 mg / 5 ml","reference":"Taketomo: 8 mg/kg/día c/12-24h (máx 400 mg/día)","max":{"type":"fixed","text":"80 mg (4 mL)"},"min":{"type":"fixed","text":"80 mg (4 mL)"}},{"name":"Cefixima","presentation":"Caps 200 mg. Caja con 3, 5 y 12","reference":"Taketomo: 8 mg/kg/día c/12-24h (máx 400 mg/día)","max":{"type":"fixed","text":"80 mg (0.4 cápsulas)"},"min":{"type":"fixed","text":"80 mg (0.4 cápsulas)"}},{"name":"Cefixima","presentation":"Caps 400 mg. Caja con 3, 5 y 12","reference":"Taketomo: 8 mg/kg/día c/12-24h (máx 400 mg/día)","max":{"type":"fixed","text":"80 mg (0.2 cápsulas)"},"min":{"type":"fixed","text":"80 mg (0.2 cápsulas)"}},{"name":"Cefotaxima","presentation":"Sol inyectable 500mg","reference":"Taketomo: IV/IM 100-200 mg/kg/día div c/6-8h (máx 12 g/día)","max":{"type":"fixed","text":"2000 mg (4 viales)"},"min":{"type":"fixed","text":"1000 mg (2 viales)"}},{"name":"Cefotaxima","presentation":"Sol inyectable 1g","reference":"Taketomo: IV/IM 100-200 mg/kg/día div c/6-8h (máx 12 g/día)","max":{"type":"fixed","text":"2000 mg (2 viales)"},"min":{"type":"fixed","text":"1000 mg (1 viales)"}},{"name":"Ceftazidima","presentation":"Sol inyectable 1 gramo","reference":"Taketomo: IV/IM 90-150 mg/kg/día div c/8h (máx 6 g/día)","max":{"type":"fixed","text":"1500 mg (1.5 viales)"},"min":{"type":"fixed","text":"900 mg (0.9 viales)"}},{"name":"Ceftriaxona","presentation":"Sol iny. 500mg","reference":"Taketomo: IV/IM 50-75 mg/kg/día c/12-24h (meningitis 100; máx 4 g)","max":{"type":"fixed","text":"750 mg (1.5 viales)"},"min":{"type":"fixed","text":"500 mg (1 viales)"}},{"name":"Ceftriaxona","presentation":"Sol iny. 1 g","reference":"Taketomo: IV/IM 50-75 mg/kg/día c/12-24h (meningitis 100; máx 4 g)","max":{"type":"fixed","text":"750 mg (0.75 viales)"},"min":{"type":"fixed","text":"500 mg (0.5 viales)"}},{"name":"Cetirizina","presentation":"Solución","reference":"Taketomo: 6m-5a 2.5-5 mg/día; ≥6a 5-10 mg/día","max":{"type":"fixed","text":"Por edad (2.5-10 mg/día)"},"min":{"type":"fixed","text":"Por edad (2.5-10 mg/día)"}},{"name":"Cisaprida","presentation":"Susp 100mg/100ml","reference":"Ref. ped.: 0.2 mg/kg/dosis c/6-8h (máx 10 mg/dosis)","max":{"type":"fixed","text":"8 mg (8 mL)"},"min":{"type":"fixed","text":"6 mg (6 mL)"}},{"name":"Cisaprida","presentation":"Tabs 5 mg","reference":"Ref. ped.: 0.2 mg/kg/dosis c/6-8h (máx 10 mg/dosis)","max":{"type":"fixed","text":"8 mg (1.6 tabletas)"},"min":{"type":"fixed","text":"6 mg (1.2 tabletas)"}},{"name":"Cisaprida","presentation":"Tabs 10 mg","reference":"Ref. ped.: 0.2 mg/kg/dosis c/6-8h (máx 10 mg/dosis)","max":{"type":"fixed","text":"8 mg (0.8 tabletas)"},"min":{"type":"fixed","text":"6 mg (0.6 tabletas)"}},{"name":"Claritromicina","presentation":"Susp 125 mg/5 ml.","reference":"Taketomo: 15 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"150 mg (6 mL)"},"min":{"type":"fixed","text":"150 mg (6 mL)"}},{"name":"Claritromicina","presentation":"Susp 250 mg/5 ml.","reference":"Taketomo: 15 mg/kg/día div c/12h (máx 1 g/día)","max":{"type":"fixed","text":"150 mg (3 mL)"},"min":{"type":"fixed","text":"150 mg (3 mL)"}},{"name":"Clindamicina","presentation":"Tabs 300 mg","reference":"Taketomo: VO 20-40 mg/kg/día div c/6-8h (máx 1.8 g/día)","max":{"type":"fixed","text":"400 mg (1.33 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.67 tabletas)"}},{"name":"Clindamicina","presentation":"Sol iny 300mg","reference":"Taketomo: IV/IM 20-40 mg/kg/día div c/6-8h (máx 2.7 g/día)","max":{"type":"fixed","text":"400 mg (1.33 amp)"},"min":{"type":"fixed","text":"200 mg (0.67 amp)"}},{"name":"Clonazepam","presentation":"Tabs 0.5 mg","reference":"Taketomo: Inicial 0.01-0.03 mg/kg/día div c/8-12h (máx 0.2 mg/kg/día)","max":{"type":"fixed","text":"0.3 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"0.1 mg (0.2 tabletas)"}},{"name":"Clonazepam","presentation":"Tabs 2 mg","reference":"Taketomo: Inicial 0.01-0.03 mg/kg/día div c/8-12h (máx 0.2 mg/kg/día)","max":{"type":"fixed","text":"0.3 mg (0.15 tabletas)"},"min":{"type":"fixed","text":"0.1 mg (0.05 tabletas)"}},{"name":"Clonazepam","presentation":"Gotas de 2.5 mg/ml","reference":"Taketomo: Inicial 0.01-0.03 mg/kg/día div c/8-12h (máx 0.2 mg/kg/día)","max":{"type":"fixed","text":"0.3 mg (0.12 mL)"},"min":{"type":"fixed","text":"0.1 mg (0.04 mL)"}},{"name":"Clorfenamina","presentation":"Jarabe 50 mg/100ml (0.5mg/ml)","reference":"Taketomo: 0.35 mg/kg/día div c/4-6h (máx 24 mg/día)","max":{"type":"fixed","text":"3.5 mg (7 mL)"},"min":{"type":"fixed","text":"3.5 mg (7 mL)"}},{"name":"Clorfenamina","presentation":"Tabs 4 mg","reference":"Taketomo: 0.35 mg/kg/día div c/4-6h (máx 24 mg/día)","max":{"type":"fixed","text":"3.5 mg (0.88 tabletas)"},"min":{"type":"fixed","text":"3.5 mg (0.88 tabletas)"}},{"name":"Desloratadina","presentation":"Sol 50 mg/100 ml. Fco con 60 ml","reference":"Taketomo: 6-11m 1 mg; 1-5a 1.25 mg; 6-11a 2.5 mg; ≥12a 5 mg c/24h","max":{"type":"fixed","text":"Por edad (1-5 mg/día)"},"min":{"type":"fixed","text":"Por edad (1-5 mg/día)"}},{"name":"Desloratadina","presentation":"Tabs 5 mg. Caja con 10, 20 y 30 tabs","reference":"Taketomo: ≥12a 5 mg c/24h","max":{"type":"fixed","text":"≥12a: 5 mg (1 tab c/24h)"},"min":{"type":"fixed","text":"≥12a: 5 mg (1 tab c/24h)"}},{"name":"Dexametasona","presentation":"Sol inyectable 8 mg/2 ml.","reference":"Taketomo: 0.08-0.3 mg/kg/día (crup 0.6 mg/kg DU; máx 16 mg)","max":{"type":"fixed","text":"6 mg (1.5 mL)"},"min":{"type":"fixed","text":"0.8 mg (0.2 mL)"}},{"name":"Dexametasona","presentation":"Tabletas 0.5 mg Caja con 30 tabs","reference":"Taketomo: 0.08-0.3 mg/kg/día (crup 0.6 mg/kg DU; máx 16 mg)","max":{"type":"fixed","text":"6 mg (12 tabletas)"},"min":{"type":"fixed","text":"0.8 mg (1.6 tabletas)"}},{"name":"Dexametasona","presentation":"Tabletas 0.75 mg Caja con 30 tabs","reference":"Taketomo: 0.08-0.3 mg/kg/día (crup 0.6 mg/kg DU; máx 16 mg)","max":{"type":"fixed","text":"6 mg (8 tabletas)"},"min":{"type":"fixed","text":"0.8 mg (1.07 tabletas)"}},{"name":"Dexametasona / Neomicina / Polimixina B","presentation":"Suspensión oftálmica (Maxitrol®, Poly-Dex™): 3.5 mg neomicina, 10 000 U polimixina B y dexametasona 0.1%/mL (5 mL)","reference":"Taketomo: Oftálmico no ponderal (1-2 gotas c/4-6h)","max":{"type":"nonponderal","text":"No ponderal (oftálmico)"},"min":{"type":"nonponderal","text":"No ponderal (oftálmico)"}},{"name":"Dexametasona / Neomicina / Polimixina B","presentation":"Ungüento oftálmico (Maxitrol®, Poly-Dex™): 3.5 mg neomicina, 10 000 U polimixina B y dexametasona 0.1%/g (3.5 g)","reference":"Taketomo: Oftálmico no ponderal","max":{"type":"nonponderal","text":"No ponderal (oftálmico)"},"min":{"type":"nonponderal","text":"No ponderal (oftálmico)"}},{"name":"Dextrometorfano","presentation":"Jarabe 300 mg/100 ml (15 mg/5 ml). Fco con 120 ml","reference":"Taketomo: 1-2 mg/kg/día div c/6-8h (CI <2 años; máx 120 mg/día)","max":{"type":"fixed","text":"20 mg (6.67 mL)"},"min":{"type":"fixed","text":"10 mg (3.33 mL)"}},{"name":"Diazepam","presentation":"Tabletas de 5 mg","reference":"Taketomo: 0.12-0.8 mg/kg/día div c/6-8h","max":{"type":"fixed","text":"8 mg (1.6 tabletas)"},"min":{"type":"fixed","text":"1.2 mg (0.24 tabletas)"}},{"name":"Diazepam","presentation":"Tabletas de 10 mg","reference":"Taketomo: 0.12-0.8 mg/kg/día div c/6-8h","max":{"type":"fixed","text":"8 mg (0.8 tabletas)"},"min":{"type":"fixed","text":"1.2 mg (0.12 tabletas)"}},{"name":"Diazepam","presentation":"Sol. Iny. 10 mg/2 ml","reference":"Taketomo: Estatus convulsivo 0.1-0.3 mg/kg/dosis IV (máx 10 mg)","max":{"type":"fixed","text":"3 mg (0.6 mL)"},"min":{"type":"fixed","text":"1 mg (0.2 mL)"}},{"name":"Diclofenaco","presentation":"Susp gotas 1.5g/100 ml Fco con 10, 15, 20 ml","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día div c/8-12h (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (1.33 mL)"},"min":{"type":"fixed","text":"5 mg (0.33 mL)"}},{"name":"Diclofenaco","presentation":"Susp 180 mg/100 ml Fco con 100 y 120 ml","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día div c/8-12h (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (11.11 mL)"},"min":{"type":"fixed","text":"5 mg (2.78 mL)"}},{"name":"Diclofenaco","presentation":"Sol. Inyectable 75mg/3ml","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día IM (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (0.8 mL)"},"min":{"type":"fixed","text":"5 mg (0.2 mL)"}},{"name":"Diclofenaco","presentation":"Tabs 100 mg","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día div c/8-12h (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (0.2 tabletas)"},"min":{"type":"fixed","text":"5 mg (0.05 tabletas)"}},{"name":"Diclofenaco","presentation":"Suspensión 15 mg / 20 ml","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día div c/8-12h (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (26.67 mL)"},"min":{"type":"fixed","text":"5 mg (6.67 mL)"}},{"name":"Diclofenaco","presentation":"Gotas 1 mg / 1 ml","reference":"Taketomo/Ref.: 0.5-2 mg/kg/día div c/8-12h (máx 150 mg/día)","max":{"type":"fixed","text":"20 mg (20 mL)"},"min":{"type":"fixed","text":"5 mg (5 mL)"}},{"name":"Dicloxacilina","presentation":"Susp 250 mg/5ml","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (10 mL)"},"min":{"type":"fixed","text":"250 mg (5 mL)"}},{"name":"Dicloxacilina","presentation":"Susp 500 mg/5ml","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (5 mL)"},"min":{"type":"fixed","text":"250 mg (2.5 mL)"}},{"name":"Dicloxacilina","presentation":"Sol iny 250 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (2 viales)"},"min":{"type":"fixed","text":"250 mg (1 viales)"}},{"name":"Dicloxacilina","presentation":"Sol iny 500 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (1 viales)"},"min":{"type":"fixed","text":"250 mg (0.5 viales)"}},{"name":"Dicloxacilina","presentation":"Caps 250 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (2 cápsulas)"},"min":{"type":"fixed","text":"250 mg (1 cápsulas)"}},{"name":"Dicloxacilina","presentation":"Caps 500 mg","reference":"Taketomo: 25-50 mg/kg/día div c/6h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (1 cápsulas)"},"min":{"type":"fixed","text":"250 mg (0.5 cápsulas)"}},{"name":"Difenhidramina","presentation":"Jarabe 250 mg/100 ml (12.5/5ml) *C.I. menor de 2 a*","reference":"Taketomo: 5 mg/kg/día div c/6h (máx 300 mg/día; CI <2a)","max":{"type":"fixed","text":"50 mg (20 mL)"},"min":{"type":"fixed","text":"50 mg (20 mL)"}},{"name":"Difenidol","presentation":"Y","reference":"Falta presentación","max":{"type":"fixed","text":"Revisar presentación"},"min":{"type":"fixed","text":"Revisar presentación"}},{"name":"Difenidol","presentation":"Sol. Iny 40 mg / 2 ml","reference":"No listado en Taketomo. Ref. ped.: 0.5 mg/kg/dosis IM/IV c/4-6h (máx 3 mg/kg/día)","max":{"type":"fixed","text":"30 mg (1.5 mL)"},"min":{"type":"fixed","text":"15 mg (0.75 mL)"}},{"name":"Dimenhidrinato","presentation":"Solución: 25mg/ml.","reference":"Taketomo: 5 mg/kg/día div c/6h (máx 300 mg/día)","max":{"type":"fixed","text":"50 mg (2 mL)"},"min":{"type":"fixed","text":"50 mg (2 mL)"}},{"name":"Dimenhidrinato","presentation":"Tabs 50 mg","reference":"Taketomo: 5 mg/kg/día div c/6h (máx 300 mg/día)","max":{"type":"fixed","text":"50 mg (1 tabletas)"},"min":{"type":"fixed","text":"50 mg (1 tabletas)"}},{"name":"Dimenhidrinato","presentation":"Amp 50mg","reference":"Taketomo: 5 mg/kg/día div c/6h (máx 300 mg/día)","max":{"type":"fixed","text":"50 mg (1 amp)"},"min":{"type":"fixed","text":"50 mg (1 amp)"}},{"name":"Dimenhidrinato","presentation":"Gotas 25 mg / 1 ml. Frasco con 15 ml","reference":"Taketomo: 5 mg/kg/día div c/6h (máx 300 mg/día)","max":{"type":"fixed","text":"50 mg (2 mL)"},"min":{"type":"fixed","text":"50 mg (2 mL)"}},{"name":"Dimeticona (Espavén pediátrico)","presentation":"100 mg / 1 ml (cada ml equivale a 22 gotas)","reference":"Ref. ped.: Lactantes 20 mg (0.2 mL) VO c/6-8h; niños 40 mg","max":{"type":"nonponderal","text":"No ponderal (20-40 mg/toma)"},"min":{"type":"nonponderal","text":"No ponderal (20-40 mg/toma)"}},{"name":"Epinefrina racémica","presentation":"Monodosis para nebulizar","reference":"Taketomo: 0.05 mL/kg (máx 0.5 mL) diluido en SF 0.9% nebulizado","max":{"type":"fixed","text":"0.5 mL neb (máx 0.5 mL)"},"min":{"type":"fixed","text":"0.5 mL neb (máx 0.5 mL)"}},{"name":"Eritromicina","presentation":"Susp 125 mg/5 ml.","reference":"Taketomo: 30-50 mg/kg/día div c/6-8h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (20 mL)"},"min":{"type":"fixed","text":"300 mg (12 mL)"}},{"name":"Eritromicina","presentation":"Susp 250 mg/5 ml.","reference":"Taketomo: 30-50 mg/kg/día div c/6-8h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (10 mL)"},"min":{"type":"fixed","text":"300 mg (6 mL)"}},{"name":"Espironolactona","presentation":"Comp. 25mg","reference":"Taketomo: 1-3.3 mg/kg/día div c/12-24h (máx 100 mg/día)","max":{"type":"fixed","text":"33 mg (1.32 comprimidos)"},"min":{"type":"fixed","text":"10 mg (0.4 comprimidos)"}},{"name":"Espironolactona","presentation":"Comp 100mg","reference":"Taketomo: 1-3.3 mg/kg/día div c/12-24h (máx 100 mg/día)","max":{"type":"fixed","text":"33 mg (0.33 comprimidos)"},"min":{"type":"fixed","text":"10 mg (0.1 comprimidos)"}},{"name":"Fenitoína","presentation":"Susp 750 mg/100ml Fco con 150 ml","reference":"Taketomo: Mantenim. 5-8 mg/kg/día div c/8-12h (máx 300 mg/día)","max":{"type":"fixed","text":"80 mg (10.67 mL)"},"min":{"type":"fixed","text":"50 mg (6.67 mL)"}},{"name":"Fenitoína","presentation":"Caps 100 mg Caja con 50","reference":"Taketomo: Mantenim. 5-8 mg/kg/día div c/8-12h (máx 300 mg/día)","max":{"type":"fixed","text":"80 mg (0.8 cápsulas)"},"min":{"type":"fixed","text":"50 mg (0.5 cápsulas)"}},{"name":"Fenitoína","presentation":"Sol. Iny 250 mg / 5 ml","reference":"Taketomo: Carga 15-20 mg/kg IV; mantenim. 5-8 mg/kg/día","max":{"type":"fixed","text":"80 mg (1.6 mL)"},"min":{"type":"fixed","text":"50 mg (1 mL)"}},{"name":"Fosfomicina","presentation":"Susp 5g/100ml","reference":"Ref. ped.: 50-100 mg/kg/día div c/8h","max":{"type":"fixed","text":"1000 mg (20 mL)"},"min":{"type":"fixed","text":"500 mg (10 mL)"}},{"name":"Fosfomicina","presentation":"Polvo 2 g","reference":"Taketomo: Cistitis >12a 3 g DU","max":{"type":"fixed","text":"Seguir indicación clínica"},"min":{"type":"fixed","text":"Seguir indicación clínica"}},{"name":"Fosfomicina","presentation":"Susp 250 mg / 5 ml","reference":"Ref. ped.: 50-100 mg/kg/día div c/8h","max":{"type":"fixed","text":"1000 mg (20 mL)"},"min":{"type":"fixed","text":"500 mg (10 mL)"}},{"name":"Furosemida","presentation":"Tabletas 40mg","reference":"Taketomo: 1-2 mg/kg/dosis c/6-12h (máx 6 mg/kg/día)","max":{"type":"fixed","text":"20 mg (0.5 tabletas)"},"min":{"type":"fixed","text":"10 mg (0.25 tabletas)"}},{"name":"Furosemida","presentation":"Sol.iny 40mg/2ml","reference":"Taketomo: 1-2 mg/kg/dosis IV/IM c/6-12h","max":{"type":"fixed","text":"20 mg (1 mL)"},"min":{"type":"fixed","text":"10 mg (0.5 mL)"}},{"name":"Furosemida","presentation":"Sol.iny 20mg/2ml","reference":"Taketomo: 1-2 mg/kg/dosis IV/IM c/6-12h","max":{"type":"fixed","text":"20 mg (2 mL)"},"min":{"type":"fixed","text":"10 mg (1 mL)"}},{"name":"Gentamicina","presentation":"Sol inyectable 20 mg en 2 ml Caja con 2 amp.","reference":"Taketomo: IV/IM 5-7.5 mg/kg/día div c/8h o DU diaria","max":{"type":"fixed","text":"75 mg (7.5 mL)"},"min":{"type":"fixed","text":"50 mg (5 mL)"}},{"name":"Gentamicina","presentation":"Sol inyectable 40 mg en 2 ml Caja con 2 amp.","reference":"Taketomo: IV/IM 5-7.5 mg/kg/día div c/8h o DU diaria","max":{"type":"fixed","text":"75 mg (3.75 mL)"},"min":{"type":"fixed","text":"50 mg (2.5 mL)"}},{"name":"Gentamicina","presentation":"Sol inyectable 80 mg en 2 ml Caja con 2 amp.","reference":"Taketomo: IV/IM 5-7.5 mg/kg/día div c/8h o DU diaria","max":{"type":"fixed","text":"75 mg (1.88 mL)"},"min":{"type":"fixed","text":"50 mg (1.25 mL)"}},{"name":"Gentamicina","presentation":"Sol inyectable 160 mg en 2 ml Caja con 2 amp.","reference":"Taketomo: IV/IM 5-7.5 mg/kg/día div c/8h o DU diaria","max":{"type":"fixed","text":"75 mg (0.94 mL)"},"min":{"type":"fixed","text":"50 mg (0.63 mL)"}},{"name":"Hidrocortisona","presentation":"Sol. Inyectable 100 mg","reference":"Taketomo: Antiinflamatorio 2-8 mg/kg/día div c/6-8h (estrés 50-100 mg/m²)","max":{"type":"fixed","text":"80 mg (0.8 viales)"},"min":{"type":"fixed","text":"20 mg (0.2 viales)"}},{"name":"Hidrocortisona","presentation":"Sol. Inyectable 500 mg","reference":"Taketomo: Antiinflamatorio 2-8 mg/kg/día div c/6-8h","max":{"type":"fixed","text":"80 mg (0.16 viales)"},"min":{"type":"fixed","text":"20 mg (0.04 viales)"}},{"name":"Ibuprofeno","presentation":"Susp 2g/100ml (100mg/5ml) Fco con 60ml","reference":"Taketomo: 5-10 mg/kg/dosis c/6-8h (máx 40 mg/kg/día o 2.4 g/día)","max":{"type":"fixed","text":"400 mg (20 mL)"},"min":{"type":"fixed","text":"200 mg (10 mL)"}},{"name":"Ibuprofeno","presentation":"Tabs 200 mg.","reference":"Taketomo: 5-10 mg/kg/dosis c/6-8h (máx 40 mg/kg/día o 2.4 g/día)","max":{"type":"fixed","text":"400 mg (2 tabletas)"},"min":{"type":"fixed","text":"200 mg (1 tabletas)"}},{"name":"Ibuprofeno","presentation":"Tabs 400 mg.","reference":"Taketomo: 5-10 mg/kg/dosis c/6-8h (máx 40 mg/kg/día o 2.4 g/día)","max":{"type":"fixed","text":"400 mg (1 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.5 tabletas)"}},{"name":"Ibuprofeno","presentation":"Tabs 600 mg.","reference":"Taketomo: 5-10 mg/kg/dosis c/6-8h (máx 40 mg/kg/día o 2.4 g/día)","max":{"type":"fixed","text":"400 mg (0.67 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.33 tabletas)"}},{"name":"Ibuprofeno","presentation":"Tabs 800 mg.","reference":"Taketomo: 5-10 mg/kg/dosis c/6-8h (máx 40 mg/kg/día o 2.4 g/día)","max":{"type":"fixed","text":"400 mg (0.5 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.25 tabletas)"}},{"name":"Ketorolaco","presentation":"Tabs 10mg","reference":"Taketomo: 0.5-1 mg/kg/dosis c/6h (máx 30 mg/dosis, 120 mg/día)","max":{"type":"fixed","text":"40 mg (4 tabletas)"},"min":{"type":"fixed","text":"20 mg (2 tabletas)"}},{"name":"Ketorolaco","presentation":"Sol.inyectable 30mg/ml","reference":"Taketomo: 0.5 mg/kg/dosis IV/IM c/6h (máx 30 mg/dosis)","max":{"type":"fixed","text":"40 mg (1.33 mL)"},"min":{"type":"fixed","text":"20 mg (0.67 mL)"}},{"name":"Ketotifeno","presentation":"Solución 20 mg/100 ml (1 mg/5 ml)","reference":"Ref. ped.: 6m-3a 0.05 mg/kg c/12h; >3a 1 mg c/12h","max":{"type":"fixed","text":"1 mg (5 mL)"},"min":{"type":"fixed","text":"0.5 mg (2.5 mL)"}},{"name":"Ketotifeno","presentation":"Comp. 1 mg","reference":"Ref. ped.: >3a 1 mg c/12h","max":{"type":"fixed","text":"1 mg (1 comprimidos)"},"min":{"type":"fixed","text":"0.5 mg (0.5 comprimidos)"}},{"name":"Levetiracetam","presentation":"Sol. 10 g/100 ml","reference":"Taketomo: 20-60 mg/kg/día div c/12h (máx 3 g/día)","max":{"type":"fixed","text":"600 mg (6 mL)"},"min":{"type":"fixed","text":"200 mg (2 mL)"}},{"name":"Levetiracetam","presentation":"Tabs 500 mg","reference":"Taketomo: 20-60 mg/kg/día div c/12h (máx 3 g/día)","max":{"type":"fixed","text":"600 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.4 tabletas)"}},{"name":"Levetiracetam","presentation":"Tabs 1 gramo","reference":"Taketomo: 20-60 mg/kg/día div c/12h (máx 3 g/día)","max":{"type":"fixed","text":"600 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"200 mg (0.2 tabletas)"}},{"name":"Lincomicina","presentation":"Tabs 500 mg.","reference":"Ref. ped.: 30-60 mg/kg/día div c/6-8h (máx 2.4 g/día)","max":{"type":"fixed","text":"600 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"300 mg (0.6 tabletas)"}},{"name":"Lincomicina","presentation":"Sol iny. 300 mg Caja con 6 amp.","reference":"Ref. ped.: 10-20 mg/kg/día IM/IV div c/8-12h","max":{"type":"fixed","text":"200 mg (0.67 amp)"},"min":{"type":"fixed","text":"100 mg (0.33 amp)"}},{"name":"Loratadina","presentation":"Sol. 1 mg/ml","reference":"Taketomo: 2-5a 5 mg c/24h; ≥6a 10 mg c/24h (o 0.2 mg/kg/día)","max":{"type":"fixed","text":"2 mg (2 mL)"},"min":{"type":"fixed","text":"2 mg (2 mL)"}},{"name":"Loratadina","presentation":"Gotas 1 mg / 1 ml","reference":"Taketomo: 2-5a 5 mg c/24h; ≥6a 10 mg c/24h (o 0.2 mg/kg/día)","max":{"type":"fixed","text":"2 mg (2 mL)"},"min":{"type":"fixed","text":"2 mg (2 mL)"}},{"name":"Loratadina","presentation":"Jarabe 1mg/ml Fco con 30, 60 ml","reference":"Taketomo: 2-5a 5 mg c/24h; ≥6a 10 mg c/24h (o 0.2 mg/kg/día)","max":{"type":"fixed","text":"2 mg (2 mL)"},"min":{"type":"fixed","text":"2 mg (2 mL)"}},{"name":"Loratadina","presentation":"Tabletas 10 mg","reference":"Taketomo: ≥6a 10 mg c/24h","max":{"type":"fixed","text":"2 mg (0.2 tabletas)"},"min":{"type":"fixed","text":"2 mg (0.2 tabletas)"}},{"name":"Mebendazol","presentation":"Susp 20 mg/ml Fco con 30 ml","reference":"Taketomo: 100 mg c/12h x 3 días (no ponderal)","max":{"type":"fixed","text":"100 mg (5 mL) c/12h x 3d"},"min":{"type":"fixed","text":"100 mg (5 mL) c/12h x 3d"}},{"name":"Mebendazol","presentation":"Tabs 100 mg Caja con 6 tabs","reference":"Taketomo: 100 mg c/12h x 3 días (no ponderal)","max":{"type":"fixed","text":"100 mg (1 tab) c/12h x 3d"},"min":{"type":"fixed","text":"100 mg (1 tab) c/12h x 3d"}},{"name":"Mebendazol","presentation":"Susp Dosis única 600 mg/10 ml","reference":"Ref. ped.: Dosis única 600 mg (no ponderal)","max":{"type":"fixed","text":"600 mg (10 mL) DU"},"min":{"type":"fixed","text":"600 mg (10 mL) DU"}},{"name":"Mebendazol","presentation":"Tab 500 mg Dosis única Caja con 1 tab","reference":"Taketomo: Dosis única 500 mg (no ponderal)","max":{"type":"fixed","text":"500 mg (1 tab) DU"},"min":{"type":"fixed","text":"500 mg (1 tab) DU"}},{"name":"Metamizol","presentation":"Jarabe 5g/100ml (250 mg/5ml) Fco con 150 ml","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis c/6-8h (máx 4 g/día)","max":{"type":"fixed","text":"600 mg (12 mL)"},"min":{"type":"fixed","text":"400 mg (8 mL)"}},{"name":"Metamizol","presentation":"Sol. Iny 1 gramo/2ml","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis IV/IM c/6-8h","max":{"type":"fixed","text":"600 mg (0.6 amp)"},"min":{"type":"fixed","text":"400 mg (0.4 amp)"}},{"name":"Metamizol","presentation":"Tabs 250 mg","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis c/6-8h","max":{"type":"fixed","text":"600 mg (2.4 tabletas)"},"min":{"type":"fixed","text":"400 mg (1.6 tabletas)"}},{"name":"Metamizol","presentation":"Tabs 500 mg","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis c/6-8h","max":{"type":"fixed","text":"600 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"400 mg (0.8 tabletas)"}},{"name":"Metamizol","presentation":"Supositorio 300 mg","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis rectal c/6-8h","max":{"type":"fixed","text":"600 mg (2 supositorios)"},"min":{"type":"fixed","text":"400 mg (1.33 supositorios)"}},{"name":"Metamizol","presentation":"Supositorio 1 gramo","reference":"No listado en Taketomo. Ref. ped.: 10-15 mg/kg/dosis rectal c/6-8h","max":{"type":"fixed","text":"600 mg (0.6 supositorios)"},"min":{"type":"fixed","text":"400 mg (0.4 supositorios)"}},{"name":"Metilprednisolona","presentation":"Sol iny. 125 mg","reference":"Taketomo: 0.5-2 mg/kg/día div c/6-12h (crisis asmática)","max":{"type":"fixed","text":"20 mg (0.16 viales)"},"min":{"type":"fixed","text":"5 mg (0.04 viales)"}},{"name":"Metilprednisolona","presentation":"Sol iny. 500 mg","reference":"Taketomo: 0.5-2 mg/kg/día div c/6-12h (pulsos hasta 30 mg/kg)","max":{"type":"fixed","text":"20 mg (0.04 viales)"},"min":{"type":"fixed","text":"5 mg (0.01 viales)"}},{"name":"Metoclopramida","presentation":"Solución gotas: 400mg/100ml (4mg/ml)","reference":"Taketomo: 0.1-0.2 mg/kg/dosis c/6-8h (máx 0.5 mg/kg/día)","max":{"type":"fixed","text":"5 mg (1.25 mL)"},"min":{"type":"fixed","text":"3 mg (0.75 mL)"}},{"name":"Metoclopramida","presentation":"Tabs 10 mg","reference":"Taketomo: 0.1-0.2 mg/kg/dosis c/6-8h (máx 0.5 mg/kg/día)","max":{"type":"fixed","text":"5 mg (0.5 tabletas)"},"min":{"type":"fixed","text":"3 mg (0.3 tabletas)"}},{"name":"Metoclopramida","presentation":"Solución: 100 mg/100 ml Amp: 10 mg","reference":"Taketomo: 0.1-0.2 mg/kg/dosis c/6-8h (máx 0.5 mg/kg/día)","max":{"type":"fixed","text":"5 mg (5 mL)"},"min":{"type":"fixed","text":"3 mg (3 mL)"}},{"name":"Metronidazol","presentation":"Susp 2.5g/100 ml","reference":"Taketomo: 30-50 mg/kg/día div c/8h (máx 2.25 g/día)","max":{"type":"fixed","text":"500 mg (20 mL)"},"min":{"type":"fixed","text":"300 mg (12 mL)"}},{"name":"Metronidazol","presentation":"Susp 5g /100 ml","reference":"Taketomo: 30-50 mg/kg/día div c/8h (máx 2.25 g/día)","max":{"type":"fixed","text":"500 mg (10 mL)"},"min":{"type":"fixed","text":"300 mg (6 mL)"}},{"name":"Metronidazol / Diyodohidroxiquinoleina (Flagenase 400 Pediátrico)","presentation":"Suspensión 2.5 g / 2 g / 100 ml","reference":"Ref. ped.: 30-50 mg/kg/día de metronidazol div c/8h","max":{"type":"fixed","text":"500 mg (20 mL)"},"min":{"type":"fixed","text":"300 mg (12 mL)"}},{"name":"Midazolam","presentation":"Sol inyectable de 5 mg","reference":"Taketomo: Sedación 0.05-0.15 mg/kg/dosis IV/IM","max":{"type":"fixed","text":"1.5 mg (0.3 amp)"},"min":{"type":"fixed","text":"0.5 mg (0.1 amp)"}},{"name":"Midazolam","presentation":"Sol inyectable de 15 mg","reference":"Taketomo: Sedación 0.05-0.15 mg/kg/dosis IV/IM","max":{"type":"fixed","text":"1.5 mg (0.1 amp)"},"min":{"type":"fixed","text":"0.5 mg (0.03 amp)"}},{"name":"Midazolam","presentation":"Comprimidos 7.5 mg","reference":"Taketomo: Sedación VO 0.25-0.5 mg/kg DU (máx 20 mg)","max":{"type":"fixed","text":"5 mg (0.67 comprimidos)"},"min":{"type":"fixed","text":"2.5 mg (0.33 comprimidos)"}},{"name":"Mometasona","presentation":"Spray nasal 50 mcg/ml. Frasco para 60 y 140 disp","reference":"Taketomo: Nasal no ponderal (1-2 disparos/fosa c/24h)","max":{"type":"nonponderal","text":"No ponderal (nasal)"},"min":{"type":"nonponderal","text":"No ponderal (nasal)"}},{"name":"Montelukast","presentation":"Comp. 4 mg.","reference":"Taketomo: 6m-5a 4 mg c/24h (no ponderal)","max":{"type":"fixed","text":"4 mg c/24h (6m-5a)"},"min":{"type":"fixed","text":"4 mg c/24h (6m-5a)"}},{"name":"Montelukast","presentation":"Comp. 5 mg.","reference":"Taketomo: 6-14a 5 mg c/24h (no ponderal)","max":{"type":"fixed","text":"5 mg c/24h (6-14a)"},"min":{"type":"fixed","text":"5 mg c/24h (6-14a)"}},{"name":"Montelukast","presentation":"Comp. 10 mg.","reference":"Taketomo: ≥15a 10 mg c/24h (no ponderal)","max":{"type":"fixed","text":"10 mg c/24h (≥15a)"},"min":{"type":"fixed","text":"10 mg c/24h (≥15a)"}},{"name":"Montelukast","presentation":"Sobre granulado 4 mg.","reference":"Taketomo: 6m-5a 4 mg c/24h (no ponderal)","max":{"type":"fixed","text":"4 mg c/24h (6m-5a)"},"min":{"type":"fixed","text":"4 mg c/24h (6m-5a)"}},{"name":"Naproxeno","presentation":"Susp 2.5g/100 ml (125mg/5 ml)","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (8 mL)"},"min":{"type":"fixed","text":"100 mg (4 mL)"}},{"name":"Naproxeno","presentation":"Tabs 250 mg","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (0.8 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.4 tabletas)"}},{"name":"Naproxeno","presentation":"Tabs 500 mg","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (0.4 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.2 tabletas)"}},{"name":"Naproxeno","presentation":"Comp 100 mg","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (2 comprimidos)"},"min":{"type":"fixed","text":"100 mg (1 comprimidos)"}},{"name":"Naproxeno","presentation":"Comp 275 mg","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (0.73 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.36 comprimidos)"}},{"name":"Naproxeno","presentation":"Comp 550 mg","reference":"Taketomo: 10-20 mg/kg/día div c/8-12h (máx 1 g/día)","max":{"type":"fixed","text":"200 mg (0.36 comprimidos)"},"min":{"type":"fixed","text":"100 mg (0.18 comprimidos)"}},{"name":"Neomicina / Lidocaína (Solución Ótica)","presentation":"Solución Ótica 0.350 g , 2 g / 100 ml","reference":"Ótico no ponderal (3-4 gotas c/6-8h)","max":{"type":"nonponderal","text":"No ponderal (ótico)"},"min":{"type":"nonponderal","text":"No ponderal (ótico)"}},{"name":"Nifuroxazida","presentation":"Sol 4.4g/100 ml (220mg/5 ml) Fco con 90 ml","reference":"Ref. ped.: 10-20 mg/kg/día div c/6-8h","max":{"type":"fixed","text":"200 mg (4.55 mL)"},"min":{"type":"fixed","text":"100 mg (2.27 mL)"}},{"name":"Nifuroxazida","presentation":"Caps 200 mg. Caja con 20.","reference":"Ref. ped.: 200 mg c/6-8h (>6 años)","max":{"type":"fixed","text":"200 mg (1 cápsulas)"},"min":{"type":"fixed","text":"100 mg (0.5 cápsulas)"}},{"name":"Nifuroxazida","presentation":"Caps 400 mg. Caja con 20.","reference":"Ref. ped.: 400 mg c/12h","max":{"type":"fixed","text":"200 mg (0.5 cápsulas)"},"min":{"type":"fixed","text":"100 mg (0.25 cápsulas)"}},{"name":"Nimesulide","presentation":"Tabletas 100mg","reference":"No listado en Taketomo. Ref. ped.: 5 mg/kg/día div c/12h (precaución <12a)","max":{"type":"fixed","text":"50 mg (0.5 tabletas)"},"min":{"type":"fixed","text":"50 mg (0.5 tabletas)"}},{"name":"Nitazoxanida","presentation":"Tabletas 500 mg Caja con 6 y 14 tabs","reference":"Taketomo: 15 mg/kg/día div c/12h x 3d (máx 1 g/día)","max":{"type":"fixed","text":"150 mg (0.3 tabletas)"},"min":{"type":"fixed","text":"150 mg (0.3 tabletas)"}},{"name":"Nitazoxanida","presentation":"Susp 100mg/5ml Fco. con 30, 60 y 100 ml","reference":"Taketomo: 15 mg/kg/día div c/12h x 3d (máx 1 g/día)","max":{"type":"fixed","text":"150 mg (7.5 mL)"},"min":{"type":"fixed","text":"150 mg (7.5 mL)"}},{"name":"Nitrofurantoína","presentation":"Susp.25mg/5ml","reference":"Taketomo: 5-7 mg/kg/día div c/6h (máx 400 mg/día)","max":{"type":"fixed","text":"70 mg (14 mL)"},"min":{"type":"fixed","text":"50 mg (10 mL)"}},{"name":"Nitrofurantoína","presentation":"Tabs 100 mg","reference":"Taketomo: 5-7 mg/kg/día div c/6h (máx 400 mg/día)","max":{"type":"fixed","text":"70 mg (0.7 tabletas)"},"min":{"type":"fixed","text":"50 mg (0.5 tabletas)"}},{"name":"Omeprazol","presentation":"Tabs 20 mg","reference":"Taketomo: 1 mg/kg/día c/12-24h (máx 40 mg/día)","max":{"type":"fixed","text":"10 mg (0.5 tabletas)"},"min":{"type":"fixed","text":"10 mg (0.5 tabletas)"}},{"name":"Omeprazol","presentation":"Tabs 40 mg","reference":"Taketomo: 1 mg/kg/día c/12-24h (máx 40 mg/día)","max":{"type":"fixed","text":"10 mg (0.25 tabletas)"},"min":{"type":"fixed","text":"10 mg (0.25 tabletas)"}},{"name":"Omeprazol","presentation":"Sol iny. 40 mg","reference":"Taketomo: 1 mg/kg/día IV c/12-24h (máx 40 mg/día)","max":{"type":"fixed","text":"10 mg (0.25 viales)"},"min":{"type":"fixed","text":"10 mg (0.25 viales)"}},{"name":"Oxcabazepina","presentation":"Susp 6 g/100 ml (300 mg/5ml).","reference":"Taketomo: Inicial 8-10 mg/kg/día div c/12h (máx 600 mg/día inicio)","max":{"type":"fixed","text":"100 mg (1.67 mL)"},"min":{"type":"fixed","text":"80 mg (1.33 mL)"}},{"name":"Oxcabazepina","presentation":"Tabletas de 300 mg","reference":"Taketomo: Inicial 8-10 mg/kg/día div c/12h","max":{"type":"fixed","text":"100 mg (0.33 grageas)"},"min":{"type":"fixed","text":"80 mg (0.27 grageas)"}},{"name":"Oxcabazepina","presentation":"Tabletas de 600 mg","reference":"Taketomo: Inicial 8-10 mg/kg/día div c/12h","max":{"type":"fixed","text":"100 mg (0.17 grageas)"},"min":{"type":"fixed","text":"80 mg (0.13 grageas)"}},{"name":"Paracetamol","presentation":"Sol gotas 100 mg/ml Fco con 30 ml","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (6 mL)"},"min":{"type":"fixed","text":"400 mg (4 mL)"}},{"name":"Paracetamol","presentation":"Susp 3.2g/100 ml (160mg/5 ml)","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (18.75 mL)"},"min":{"type":"fixed","text":"400 mg (12.5 mL)"}},{"name":"Paracetamol","presentation":"Tabs masticables 80 mg","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (7.5 tabletas)"},"min":{"type":"fixed","text":"400 mg (5 tabletas)"}},{"name":"Paracetamol","presentation":"Tabs 500 mg","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (1.2 tabletas)"},"min":{"type":"fixed","text":"400 mg (0.8 tabletas)"}},{"name":"Paracetamol","presentation":"Tabs 1 g.","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (0.6 tabletas)"},"min":{"type":"fixed","text":"400 mg (0.4 tabletas)"}},{"name":"Paracetamol","presentation":"Supositorios de 100 mg Caja con 3, 5 y 10","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (6 supositorios)"},"min":{"type":"fixed","text":"400 mg (4 supositorios)"}},{"name":"Paracetamol","presentation":"Supositorios de 300 mg Caja con 3, 5 y 10","reference":"Taketomo: 10-15 mg/kg/dosis c/4-6h (máx 75 mg/kg/día o 4 g/día)","max":{"type":"fixed","text":"600 mg (2 supositorios)"},"min":{"type":"fixed","text":"400 mg (1.33 supositorios)"}},{"name":"Penicilina G","presentation":"Susp inyectable 1,200,000U/3 ml","reference":"Taketomo: <27kg 600,000 UI IM DU; ≥27kg 1,200,000 UI IM DU","max":{"type":"fixed","text":"600,000 UI (1.5 mL) IM DU"},"min":{"type":"fixed","text":"600,000 UI (1.5 mL) IM DU"}},{"name":"Penicilina G","presentation":"Susp inyectable 1,200,000U/5 ml","reference":"Taketomo: <27kg 600,000 UI IM DU; ≥27kg 1,200,000 UI IM DU","max":{"type":"fixed","text":"600,000 UI (2.5 mL) IM DU"},"min":{"type":"fixed","text":"600,000 UI (2.5 mL) IM DU"}},{"name":"Penicilina Benzatínica","presentation":"Susp inyectable 1,200,000U/3 ml","reference":"Taketomo: <27kg 600,000 UI IM DU; ≥27kg 1,200,000 UI IM DU","max":{"type":"fixed","text":"600,000 UI (1.5 mL) IM DU"},"min":{"type":"fixed","text":"600,000 UI (1.5 mL) IM DU"}},{"name":"Penicilina Benzatínica","presentation":"Susp inyectable 1,200,000U/5 ml","reference":"Taketomo: <27kg 600,000 UI IM DU; ≥27kg 1,200,000 UI IM DU","max":{"type":"fixed","text":"600,000 UI (2.5 mL) IM DU"},"min":{"type":"fixed","text":"600,000 UI (2.5 mL) IM DU"}},{"name":"Penicilina V potásica","presentation":"Tabs 400,000 U (250 mg) Caja con 20 tabletas","reference":"Taketomo: 25-50 mg/kg/día div c/6-8h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (2 tabletas)"},"min":{"type":"fixed","text":"250 mg (1 tabletas)"}},{"name":"Penicilina V potásica","presentation":"Sol 200,000 U.I.(125 mg)/5 ml Fco con 90 ml","reference":"Taketomo: 25-50 mg/kg/día div c/6-8h (máx 2 g/día)","max":{"type":"fixed","text":"500 mg (20 mL)"},"min":{"type":"fixed","text":"250 mg (10 mL)"}},{"name":"Penicilina procaínica / sódica","presentation":"Susp inyectable 400,000 U.I. Caja con 2 y 1 ampolleta. **SOLO PONER I.M.**","reference":"Ref. ped.: 25,000-50,000 UI/kg/día IM div c/12-24h","max":{"type":"fixed","text":"500000 mg (1.25 UI/fco)"},"min":{"type":"fixed","text":"250000 mg (0.63 UI/fco)"}},{"name":"Penicilina procaínica / sódica","presentation":"Susp inyectable 800,000 U.I. Caja con 2 y 1 ampolleta. **SOLO PONER I.M.**","reference":"Ref. ped.: 25,000-50,000 UI/kg/día IM div c/12-24h","max":{"type":"fixed","text":"500000 mg (0.63 UI/fco)"},"min":{"type":"fixed","text":"250000 mg (0.31 UI/fco)"}},{"name":"Penicilina G sódica","presentation":"Sol iny. De 1 millón U.I./2 ml","reference":"Taketomo: IV/IM 100,000-250,000 UI/kg/día div c/4-6h","max":{"type":"fixed","text":"2500000 mg (5 mL)"},"min":{"type":"fixed","text":"1000000 mg (2 mL)"}},{"name":"Penicilina G sódica","presentation":"Sol iny. De 5 millones U.I./2 ml","reference":"Taketomo: IV/IM 100,000-250,000 UI/kg/día div c/4-6h","max":{"type":"fixed","text":"2500000 mg (1 mL)"},"min":{"type":"fixed","text":"1000000 mg (0.4 mL)"}},{"name":"Picosulfato de sodio (Anara)","presentation":"7.5 mg / 1 ml (gotas)","reference":"Ref. ped.: 4-10a 2.5-5 mg/día; >10a 5-10 mg/día","max":{"type":"fixed","text":"Por edad (2.5-10 mg/día)"},"min":{"type":"fixed","text":"Por edad (2.5-10 mg/día)"}},{"name":"Prednisona","presentation":"Tabs 5 mg","reference":"Taketomo: 1-2 mg/kg/día div c/12-24h (máx 60 mg/día)","max":{"type":"fixed","text":"20 mg (4 tabletas)"},"min":{"type":"fixed","text":"10 mg (2 tabletas)"}},{"name":"Prednisona","presentation":"Tabs 20 mg","reference":"Taketomo: 1-2 mg/kg/día div c/12-24h (máx 60 mg/día)","max":{"type":"fixed","text":"20 mg (1 tabletas)"},"min":{"type":"fixed","text":"10 mg (0.5 tabletas)"}},{"name":"Prednisona","presentation":"Tabs 50 mg","reference":"Taketomo: 1-2 mg/kg/día div c/12-24h (máx 60 mg/día)","max":{"type":"fixed","text":"20 mg (0.4 tabletas)"},"min":{"type":"fixed","text":"10 mg (0.2 tabletas)"}},{"name":"Prednisona","presentation":"Susp 1 mg/ml Fco con 120ml","reference":"Taketomo: 1-2 mg/kg/día div c/12-24h (máx 60 mg/día)","max":{"type":"fixed","text":"20 mg (20 mL)"},"min":{"type":"fixed","text":"10 mg (10 mL)"}},{"name":"Prednisona","presentation":"Susp 3 mg/ml Fco con 120ml","reference":"Taketomo: 1-2 mg/kg/día div c/12-24h (máx 60 mg/día)","max":{"type":"fixed","text":"20 mg (6.67 mL)"},"min":{"type":"fixed","text":"10 mg (3.33 mL)"}},{"name":"Racecadotrilo","presentation":"Sobres con 10 mg","reference":"Ref. ped.: 1.5 mg/kg/dosis c/8h (máx 300 mg/día)","max":{"type":"fixed","text":"45 mg (4.5 sobres)"},"min":{"type":"fixed","text":"45 mg (4.5 sobres)"}},{"name":"Racecadotrilo","presentation":"Sobres con 30 mg. Caja con 18 sobres","reference":"Ref. ped.: 1.5 mg/kg/dosis c/8h (máx 300 mg/día)","max":{"type":"fixed","text":"45 mg (1.5 sobres)"},"min":{"type":"fixed","text":"45 mg (1.5 sobres)"}},{"name":"Racecadotrilo","presentation":"Cápsulas de 100 mg. Caja con 9 cápsulas","reference":"Ref. ped.: 1.5 mg/kg/dosis c/8h (máx 300 mg/día)","max":{"type":"fixed","text":"45 mg (0.45 cápsulas)"},"min":{"type":"fixed","text":"45 mg (0.45 cápsulas)"}},{"name":"Ranitidina","presentation":"Jarabe 1.5 g/ 100ml","reference":"Taketomo: 4-8 mg/kg/día div c/12h (máx 300 mg/día)","max":{"type":"fixed","text":"80 mg (5.33 mL)"},"min":{"type":"fixed","text":"40 mg (2.67 mL)"}},{"name":"Ranitidina","presentation":"tabs 150 mg","reference":"Taketomo: 4-8 mg/kg/día div c/12h (máx 300 mg/día)","max":{"type":"fixed","text":"80 mg (0.53 tabletas)"},"min":{"type":"fixed","text":"40 mg (0.27 tabletas)"}},{"name":"Ranitidina","presentation":"tabs 300 mg","reference":"Taketomo: 4-8 mg/kg/día div c/12h (máx 300 mg/día)","max":{"type":"fixed","text":"80 mg (0.27 tabletas)"},"min":{"type":"fixed","text":"40 mg (0.13 tabletas)"}},{"name":"Ranitidina","presentation":"Amp 50mg","reference":"Taketomo: 2-4 mg/kg/día IV/IM div c/6-8h (máx 200 mg/día)","max":{"type":"fixed","text":"40 mg (0.8 amp)"},"min":{"type":"fixed","text":"20 mg (0.4 amp)"}},{"name":"Salbutamol","presentation":"Jarabe 40 mg/100 ml (2mg/5 ml) Fco con 60 ml","reference":"Taketomo: 0.1-0.15 mg/kg/dosis c/6-8h (máx 8 mg/día)","max":{"type":"fixed","text":"4.5 mg (11.25 mL)"},"min":{"type":"fixed","text":"3 mg (7.5 mL)"}},{"name":"Salbutamol","presentation":"Sol para nebulizar: 5mg/ml","reference":"Taketomo: 0.15 mg/kg/dosis nebulizada (mín 2.5 mg, máx 5 mg)","max":{"type":"fixed","text":"2.5 mg (0.5 mL)"},"min":{"type":"fixed","text":"2.5 mg (0.5 mL)"}},{"name":"Salbutamol","presentation":"Susp aerosol 0.1328g/100ml. 100mcg en 1 disparo. Alcanza para 200 disparos","reference":"Taketomo: Inhalado no ponderal (2-4 disparos)","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Salmeterol","presentation":"Susp aerosol 0.33g/1g. Cada disparo da 25 mcg.","reference":"Taketomo: Inhalado no ponderal (50 mcg c/12h)","max":{"type":"nonponderal","text":"No ponderal (inhalado)"},"min":{"type":"nonponderal","text":"No ponderal (inhalado)"}},{"name":"Tobramicina","presentation":"Solución oftálmica [gotas]: al 0.3% (5 mL)","reference":"Taketomo: Oftálmico no ponderal (1-2 gotas c/4-6h)","max":{"type":"nonponderal","text":"No ponderal (oftálmico)"},"min":{"type":"nonponderal","text":"No ponderal (oftálmico)"}},{"name":"Tobramicina","presentation":"Ungüento oftálmico: al 0.3% (3.5 g)","reference":"Taketomo: Oftálmico no ponderal","max":{"type":"nonponderal","text":"No ponderal (oftálmico)"},"min":{"type":"nonponderal","text":"No ponderal (oftálmico)"}},{"name":"Tobramicina / Dexametasona","presentation":"Solución oftálmica [gotas]: 3 mg / 1 mg / 1 ml","reference":"Taketomo: Oftálmico no ponderal (1-2 gotas c/4-6h)","max":{"type":"nonponderal","text":"No ponderal (oftálmico)"},"min":{"type":"nonponderal","text":"No ponderal (oftálmico)"}},{"name":"Trimetoprim / sulfametoxazol","presentation":"Susp 0.8g-4g /100 ml (40mg/200mg/5ml)","reference":"Taketomo: 8-12 mg TMP/kg/día div c/12h (máx 320 mg TMP/día)","max":{"type":"fixed","text":"120 mg (15 mL)"},"min":{"type":"fixed","text":"80 mg (10 mL)"}},{"name":"Trimetoprim / sulfametoxazol","presentation":"Tabs 80/400mg","reference":"Taketomo: 8-12 mg TMP/kg/día div c/12h (máx 320 mg TMP/día)","max":{"type":"fixed","text":"120 mg (1.5 tabletas)"},"min":{"type":"fixed","text":"80 mg (1 tabletas)"}},{"name":"Trimetoprim / sulfametoxazol","presentation":"Tabs 160/800 mg","reference":"Taketomo: 8-12 mg TMP/kg/día div c/12h (máx 320 mg TMP/día)","max":{"type":"fixed","text":"120 mg (0.75 tabletas)"},"min":{"type":"fixed","text":"80 mg (0.5 tabletas)"}},{"name":"Valproato de magnesio","presentation":"Gotas 200 mg/ml.","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.75 mL)"},"min":{"type":"fixed","text":"100 mg (0.5 mL)"}},{"name":"Valproato de magnesio","presentation":"Sol. 100 mg/ml.","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (1.5 mL)"},"min":{"type":"fixed","text":"100 mg (1 mL)"}},{"name":"Valproato de magnesio","presentation":"SUSP. 4 g/100ml","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (3.75 mL)"},"min":{"type":"fixed","text":"100 mg (2.5 mL)"}},{"name":"Valproato de magnesio","presentation":"Tabs 200 mg","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.75 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.5 tabletas)"}},{"name":"Valproato de magnesio","presentation":"Tabs 400 mg","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.38 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.25 tabletas)"}},{"name":"Valproato de magnesio","presentation":"Tabs 500 mg","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.3 tabletas)"},"min":{"type":"fixed","text":"100 mg (0.2 tabletas)"}},{"name":"Valproato de magnesio","presentation":"Supositorios de 200 mg","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.75 supositorios)"},"min":{"type":"fixed","text":"100 mg (0.5 supositorios)"}},{"name":"Valproato de magnesio","presentation":"Supositorios de 400 mg","reference":"Taketomo/Ref.: 10-15 mg/kg/día div c/8-12h (máx 60 mg/kg/día)","max":{"type":"fixed","text":"150 mg (0.38 supositorios)"},"min":{"type":"fixed","text":"100 mg (0.25 supositorios)"}}];
-const WEIGHT_DEFAULT = 10;
+const EXCEL_FILE = "Medicinas_Pedia_Calculo_Dosis_Taketomo.xlsx";
+let ROWS = [];
+let PHOTO_URLS = new Map();
 
+// ---------- Utilidades ----------
 function escapeHtml(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
 }
 
-function calc(weight, item) {
-  if (item.max.type === 'nonponderal') {
-    return { max: 'No ponderal', min: 'No ponderal', c12: 'No ponderal', c8: 'No ponderal', c6: 'No ponderal' };
-  }
-  if (item.max.type === 'fixed') {
-    const t = item.max.text || '';
-    return { max: t, min: item.min.text || t, c12: t, c8: t, c6: t };
-  }
-  if (item.max.type === 'formula') {
-    const maxDay = Math.min(weight * item.max.mgkg, item.max.cap);
-    const minDay = Math.min(weight * item.min.mgkg, item.min.cap);
-    const divisor = item.max.divisor;
-    const unit = item.max.unit || '';
-    const fmt = function(mg) {
-      const val = mg / divisor;
-      return mg.toFixed(1) + ' mg (' + val.toFixed(2) + ' ' + unit + ')';
-    };
-    return {
-      max: fmt(maxDay),
-      min: fmt(minDay),
-      c12: fmt(maxDay / 2),
-      c8: fmt(maxDay / 3),
-      c6: fmt(maxDay / 4)
-    };
-  }
-  return { max: '', min: '', c12: '', c8: '', c6: '' };
+function natSort(arr) {
+  const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return arr.sort(coll.compare);
 }
 
-function render() {
-  const weight = parseFloat(document.getElementById('weight').value) || 0;
-  const search = document.getElementById('search').value.toLowerCase();
-  const tbody = document.getElementById('tbody');
-  let html = '';
-  DATA.forEach(function(item) {
-    if (search && item.name.toLowerCase().indexOf(search) === -1 &&
-        item.presentation.toLowerCase().indexOf(search) === -1) return;
-    const r = calc(weight, item);
-    html += '<tr><td class="med-name">' + escapeHtml(item.name) + '</td>' +
-            '<td>' + escapeHtml(item.presentation) + '</td>' +
-            '<td>' + escapeHtml(item.reference) + '</td>' +
-            '<td>' + escapeHtml(r.max) + '</td>' +
-            '<td>' + escapeHtml(r.min) + '</td>' +
-            '<td>' + escapeHtml(r.c12) + '</td>' +
-            '<td>' + escapeHtml(r.c8) + '</td>' +
-            '<td>' + escapeHtml(r.c6) + '</td></tr>';
+// ---------- Parser de fórmulas de dosis ----------
+function parseDoseFormula(f, fallbackText) {
+  if (!f) {
+    if (fallbackText && !fallbackText.startsWith("#")) {
+      if (/no ponderal/i.test(fallbackText)) return { type: "nonponderal", text: fallbackText };
+      return { type: "fixed", text: fallbackText };
+    }
+    return { type: "empty" };
+  }
+  f = String(f).trim();
+  if (!f.startsWith("=")) f = "=" + f;
+
+  if (/no ponderal/i.test(f)) return { type: "nonponderal", text: f };
+
+  const hasMin = /MIN\s*\(/i.test(f);
+  if (!hasMin && !/\$C\$1/i.test(f)) {
+    const txt = fallbackText && !fallbackText.startsWith("#") ? fallbackText : f.replace(/^=/, "");
+    return { type: "fixed", text: txt };
+  }
+
+  let mgkg = null, cap = null;
+  const mMin = f.match(/MIN\s*\(\s*\$C\$1\s*\*\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)/i);
+  if (mMin) {
+    mgkg = parseFloat(mMin[1]);
+    cap = parseFloat(mMin[2]);
+  } else {
+    const mKg = f.match(/\$C\$1\s*\*\s*([0-9.]+)/i);
+    if (mKg) mgkg = parseFloat(mKg[1]);
+  }
+  if (mgkg === null || isNaN(mgkg)) {
+    const txt = fallbackText && !fallbackText.startsWith("#") ? fallbackText : f.replace(/^=/, "");
+    return { type: "fixed", text: txt };
+  }
+
+  let divisor = 1, unit = "";
+  const mDiv = f.match(/\)\s*\/\s*([0-9.]+)\s*,\s*[0-9]+\s*\)\s*&\s*"\s*([^"]+)/i);
+  if (mDiv) {
+    divisor = parseFloat(mDiv[1]);
+    unit = mDiv[2].replace(/\)+$/, "").trim();
+  }
+  return { type: "formula", mgkg, cap, divisor, unit };
+}
+
+function calcRow(weight, item) {
+  function fmtObj(obj) {
+    if (!obj) return "";
+    if (obj.type === "nonponderal") return "No ponderal";
+    if (obj.type === "fixed") return obj.text || "";
+    if (obj.type === "formula") {
+      let mg = weight * obj.mgkg;
+      if (obj.cap !== null && !isNaN(obj.cap)) mg = Math.min(mg, obj.cap);
+      const vol = mg / (obj.divisor || 1);
+      return `${mg.toFixed(1)} mg (${vol.toFixed(2)} ${obj.unit || ""})`;
+    }
+    return "";
+  }
+  function fmtFraction(obj, div) {
+    if (!obj) return "";
+    if (obj.type === "nonponderal") return "No ponderal";
+    if (obj.type === "fixed") return obj.text || "";
+    if (obj.type === "formula") {
+      let mg = weight * obj.mgkg;
+      if (obj.cap !== null && !isNaN(obj.cap)) mg = Math.min(mg, obj.cap);
+      mg = mg / div;
+      const vol = mg / (obj.divisor || 1);
+      return `${mg.toFixed(1)} mg (${vol.toFixed(2)} ${obj.unit || ""})`;
+    }
+    return "";
+  }
+
+  return {
+    max: fmtObj(item.max),
+    min: fmtObj(item.min),
+    c12: fmtFraction(item.max, 2),
+    c8:  fmtFraction(item.max, 3),
+    c6:  fmtFraction(item.max, 4)
+  };
+}
+
+// ---------- Cargar fotos desde el ZIP del XLSX ----------
+async function extractPhotosFromZip(arrayBuffer, sheetRowInfo) {
+  const urls = new Map();
+  if (typeof JSZip === "undefined") return urls;
+
+  try {
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const mediaFiles = natSort(
+      Object.keys(zip.files).filter(p => p.startsWith("xl/media/") && !zip.files[p].dir)
+    );
+    if (!mediaFiles.length) return urls;
+
+    const relsMapCache = new Map();
+    async function readRels(relsPath) {
+      if (relsMapCache.has(relsPath)) return relsMapCache.get(relsPath);
+      const map = {};
+      const f = zip.file(relsPath);
+      if (f) {
+        const xmlText = await f.async("string");
+        const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+        doc.querySelectorAll("Relationship").forEach(r => {
+          map[r.getAttribute("Id")] = r.getAttribute("Target");
+        });
+      }
+      relsMapCache.set(relsPath, map);
+      return map;
+    }
+
+    function resolveMedia(target) {
+      if (!target) return null;
+      let t = target.replace(/^\.\.\//, "").replace(/^\//, "");
+      if (!t.startsWith("xl/")) t = "xl/" + t;
+      return t;
+    }
+
+    // 1) Intentar mapeo exacto por XML (DISPIMG / drawing / richData)
+    const rowToMedia = new Map();
+    const sheetXmlFile = Object.keys(zip.files).find(p => /^xl\/worksheets\/sheet\d+\.xml$/.test(p));
+    let sheetXmlText = "";
+    if (sheetXmlFile) sheetXmlText = await zip.file(sheetXmlFile).async("string");
+
+    // WPS cellimages.xml
+    const ciFile = Object.keys(zip.files).find(p => /^xl\/cellimages\.xml$/i.test(p));
+    if (ciFile && sheetXmlText) {
+      const ciText = await zip.file(ciFile).async("string");
+      const ciDoc = new DOMParser().parseFromString(ciText, "application/xml");
+      const ciRels = await readRels("xl/_rels/cellimages.xml.rels");
+      const idToMedia = {};
+      ciDoc.querySelectorAll("pic").forEach(pic => {
+        const cnv = pic.querySelector("cNvPr");
+        const blip = pic.querySelector("blip");
+        if (!cnv || !blip) return;
+        const name = cnv.getAttribute("name");
+        const embed = blip.getAttribute("r:embed") || blip.getAttribute("embed");
+        const targ = ciRels[embed];
+        if (name && targ) idToMedia[name] = resolveMedia(targ);
+      });
+      const doc = new DOMParser().parseFromString(sheetXmlText, "application/xml");
+      doc.querySelectorAll("c").forEach(c => {
+        const r = c.getAttribute("r");
+        if (!r || !/^F\d+$/.test(r)) return;
+        const fEl = c.querySelector("f");
+        if (!fEl) return;
+        const txt = fEl.textContent || "";
+        const m = txt.match(/ID_[A-Za-z0-9_-]+/);
+        if (m && idToMedia[m[0]]) {
+          rowToMedia.set(parseInt(r.slice(1), 10), idToMedia[m[0]]);
+        }
+      });
+    }
+
+    // Excel 365 Rich Data (vm)
+    const metaF = zip.file("xl/metadata.xml");
+    const rvF = zip.file("xl/richData/rdrichvalue.xml");
+    const relF = zip.file("xl/richData/richValueRel.xml");
+    const relRelsF = zip.file("xl/richData/_rels/richValueRel.xml.rels");
+    if (metaF && rvF && relF && sheetXmlText) {
+      try {
+        const metaDoc = new DOMParser().parseFromString(await metaF.async("string"), "application/xml");
+        const bks = metaDoc.querySelectorAll("valueMetadata bk");
+        const bkToRv = [];
+        bks.forEach(bk => {
+          const rc = bk.querySelector("rc");
+          const v = rc ? rc.getAttribute("v") : null;
+          bkToRv.push(v !== null ? parseInt(v, 10) : null);
+        });
+
+        const rvDoc = new DOMParser().parseFromString(await rvF.async("string"), "application/xml");
+        const rvs = rvDoc.querySelectorAll("rv");
+        const rvToRel = [];
+        rvs.forEach(rv => {
+          const v = rv.querySelector("v");
+          rvToRel.push(v ? parseInt(v.textContent, 10) : null);
+        });
+
+        const relDoc = new DOMParser().parseFromString(await relF.async("string"), "application/xml");
+        const relNodes = relDoc.querySelectorAll("rel");
+        const relIds = Array.from(relNodes).map(n => n.getAttribute("r:id") || n.getAttribute("id"));
+
+        const rrMap = {};
+        if (relRelsF) {
+          const rrDoc = new DOMParser().parseFromString(await relRelsF.async("string"), "application/xml");
+          rrDoc.querySelectorAll("Relationship").forEach(r => {
+            rrMap[r.getAttribute("Id")] = r.getAttribute("Target");
+          });
+        }
+
+        const relToMedia = relIds.map(rid => resolveMedia(rrMap[rid]));
+        const sheetDoc = new DOMParser().parseFromString(sheetXmlText, "application/xml");
+        sheetDoc.querySelectorAll("c").forEach(c => {
+          const r = c.getAttribute("r");
+          const vm = c.getAttribute("vm");
+          if (!r || !/^F\d+$/.test(r) || !vm) return;
+          const bkIndex = parseInt(vm, 10) - 1;
+          const rvIndex = bkToRv[bkIndex];
+          if (rvIndex === null || rvIndex === undefined) return;
+          // Probar 0-based y 1-based
+          let relIdx = rvToRel[rvIndex];
+          if (relIdx === null || relIdx === undefined) relIdx = rvToRel[rvIndex - 1];
+          if (relIdx === null || relIdx === undefined) return;
+          let media = relToMedia[relIdx];
+          if (!media) media = relToMedia[relIdx - 1];
+          if (media && zip.file(media)) {
+            rowToMedia.set(parseInt(r.slice(1), 10), media);
+          }
+        });
+      } catch (e) {
+        console.warn("RichData parse warning:", e);
+      }
+    }
+
+    // 2) Si no se mapearon todas, usar respaldo secuencial para filas con foto (#VALUE! / DISPIMG / vm)
+    const rowsNeedingPhoto = [];
+    ROWS.forEach(item => {
+      if (item.hasPhotoPlaceholder && !rowToMedia.has(item.row)) {
+        rowsNeedingPhoto.push(item.row);
+      }
+    });
+
+    const alreadyUsed = new Set(Array.from(rowToMedia.values()));
+    const unusedMedia = mediaFiles.filter(m => !alreadyUsed.has(m));
+
+    rowsNeedingPhoto.forEach((rowNum, idx) => {
+      if (idx < unusedMedia.length) {
+        rowToMedia.set(rowNum, unusedMedia[idx]);
+      }
+    });
+
+    // 3) Crear Blob URLs solo para las filas que tienen foto
+    for (const [rowNum, mediaPath] of rowToMedia.entries()) {
+      const f = zip.file(mediaPath);
+      if (!f) continue;
+      const bytes = await f.async("uint8array");
+      const ext = (mediaPath.split(".").pop() || "png").toLowerCase();
+      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" :
+                   ext === "gif" ? "image/gif" : "image/png";
+      const blob = new Blob([bytes], { type: mime });
+      urls.set(rowNum, URL.createObjectURL(blob));
+    }
+  } catch (err) {
+    console.warn("Error extrayendo fotos:", err);
+  }
+  return urls;
+}
+
+// ---------- Procesar el Excel ----------
+async function processExcel(arrayBuffer) {
+  const status = document.getElementById("statusBadge");
+  status.textContent = "Leyendo Excel…";
+
+  const wb = XLSX.read(arrayBuffer, { type: "array", cellFormula: true });
+  const sheetName = wb.SheetNames.includes("Cálculo Dosis Pediátricas")
+    ? "Cálculo Dosis Pediátricas"
+    : wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+
+  // Peso inicial de C1
+  const c1 = ws["C1"];
+  const defaultWeight = (c1 && typeof c1.v === "number" && c1.v > 0) ? c1.v : 10;
+  document.getElementById("weightInput").value = defaultWeight;
+
+  const range = XLSX.utils.decode_range(ws["!ref"] || "A1:I100");
+  const maxRow = range.e.r + 1;
+
+  const rows = [];
+  let currentMed = "";
+
+  for (let r = 3; r <= maxRow; r++) {
+    const getVal = (col) => {
+      const cell = ws[col + r];
+      if (!cell) return "";
+      if (cell.w != null) return String(cell.w).trim();
+      if (cell.v != null) return String(cell.v).trim();
+      return "";
+    };
+    const getCell = (col) => ws[col + r] || null;
+
+    let a = getVal("A");
+    let b = getVal("B");
+    let c = getVal("C");
+
+    if (!a && !b) continue;
+    if (a && !b) {
+      if (a.length > 1) currentMed = a;
+      continue;
+    }
+    if (!b || !c) continue;
+    if (a) currentMed = a;
+
+    const cellD = getCell("D");
+    const cellE = getCell("E");
+    const cellF = getCell("F");
+
+    const dFormula = cellD && cellD.f ? cellD.f : "";
+    const eFormula = cellE && cellE.f ? cellE.f : "";
+    const dText = cellD ? (cellD.w || cellD.v || "") : "";
+    const eText = cellE ? (cellE.w || cellE.v || "") : "";
+
+    const maxObj = parseDoseFormula(dFormula, String(dText));
+    const minObj = parseDoseFormula(eFormula, String(eText));
+
+    const fVal = cellF ? String(cellF.v || cellF.w || "") : "";
+    const fForm = cellF && cellF.f ? String(cellF.f) : "";
+    const hasPhotoPlaceholder =
+      fVal.includes("#VALUE") ||
+      fForm.toUpperCase().includes("DISPIMG") ||
+      (cellF && (cellF.v === undefined || cellF.v === null) && fForm.length > 0);
+
+    rows.push({
+      row: r,
+      name: currentMed,
+      presentation: b,
+      reference: c,
+      max: maxObj,
+      min: minObj,
+      hasPhotoPlaceholder
+    });
+  }
+
+  ROWS = rows;
+  status.textContent = "Extrayendo fotos…";
+  PHOTO_URLS = await extractPhotosFromZip(arrayBuffer, rows);
+
+  const nFotos = PHOTO_URLS.size;
+  status.textContent = `${rows.length} presentaciones · ${nFotos} fotos`;
+  renderTable();
+}
+
+// ---------- Renderizar tabla ----------
+function renderTable() {
+  const weight = parseFloat(document.getElementById("weightInput").value) || 0;
+  const search = document.getElementById("searchInput").value.trim().toLowerCase();
+  const tbody = document.getElementById("tbody");
+
+  if (!ROWS.length) return;
+
+  const filtered = ROWS.filter(item => {
+    if (!search) return true;
+    return (
+      item.name.toLowerCase().includes(search) ||
+      item.presentation.toLowerCase().includes(search) ||
+      item.reference.toLowerCase().includes(search)
+    );
   });
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:18px;color:#5a687a;">Sin resultados.</td></tr>`;
+    return;
+  }
+
+  let html = "";
+  for (const item of filtered) {
+    const res = calcRow(weight, item);
+    const photoUrl = PHOTO_URLS.get(item.row);
+    const fotoHtml = photoUrl
+      ? `<img src="${photoUrl}" class="thumb" onclick="window.open(this.src,'_blank')" alt="${escapeHtml(item.name)}">`
+      : `<div class="no-foto">—</div>`;
+
+    html += `<tr>
+      <td>${fotoHtml}</td>
+      <td class="med-name">${escapeHtml(item.name)}</td>
+      <td>${escapeHtml(item.presentation)}</td>
+      <td>${escapeHtml(item.reference)}</td>
+      <td>${escapeHtml(res.max)}</td>
+      <td>${escapeHtml(res.min)}</td>
+      <td>${escapeHtml(res.c12)}</td>
+      <td>${escapeHtml(res.c8)}</td>
+      <td>${escapeHtml(res.c6)}</td>
+    </tr>`;
+  }
   tbody.innerHTML = html;
 }
 
-document.getElementById('weight').addEventListener('input', render);
-document.getElementById('search').addEventListener('input', render);
-render();
+// ---------- Carga automática o manual ----------
+async function tryAutoLoad() {
+  const status = document.getElementById("statusBadge");
+  try {
+    const resp = await fetch(encodeURIComponent(EXCEL_FILE) + "?t=" + Date.now());
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const buf = await resp.arrayBuffer();
+    await processExcel(buf);
+  } catch (err) {
+    status.textContent = "Haz clic en «Cargar Excel (.xlsx)»";
+    document.getElementById("tbody").innerHTML =
+      `<tr><td colspan="9" style="text-align:center;padding:22px;color:#b45309;">
+        No se pudo cargar automáticamente el archivo Excel (en local los navegadores bloquean el acceso por seguridad).<br>
+        Usa el botón <strong>Cargar Excel (.xlsx)</strong> arriba y selecciona <code>${EXCEL_FILE}</code>.
+      </td></tr>`;
+  }
+}
+
+document.getElementById("btnLoadFile").addEventListener("click", () => {
+  document.getElementById("fileInput").click();
+});
+
+document.getElementById("fileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  await processExcel(buf);
+});
+
+document.getElementById("weightInput").addEventListener("input", renderTable);
+document.getElementById("searchInput").addEventListener("input", renderTable);
+
+tryAutoLoad();
 </script>
 </body>
 </html>
-
